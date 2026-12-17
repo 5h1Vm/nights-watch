@@ -96,3 +96,36 @@ The working path (found by hand, cheaply, after a Tirion run went off the rails 
   nemotron-3.5-super available for deeper reasoning. Multi-key rotation planned (OMEGA_MODEL_API_KEY,
   _KEY_2, ...) so 5 agents are not choked by one key's ~40 req/min. Second key to come from user.
 - Nothing pushed to GitHub yet; all committed locally per "approved changes only".
+
+## Crew design — how the five agents function (2026-12-17)
+Orchestration runs on OUR durable Runner (the proven pull-the-plug core), not Omega's multi-agent
+system — simpler and already crash-safe. Each "agent" is a role the Runner invokes as one journaled
+step; a role is a NIM model call (or Tirion for the Blacksmith). Every step writes its output to disk
+before it is journaled, so a pulled plug resumes mid-crew.
+
+Roles, inputs -> outputs, and the model each uses (deliberate mixture of reasoning models):
+1. Lord Commander (orchestrator). Mostly deterministic: drives the Runner, enforces the gate, decides
+   merge / no-merge from evidence. LLM only for the final merge-decision summary. Model: nemotron-3-ultra-550b.
+2. Ranger (scout). Pulls the target's findings from SonarCloud (issues/quality-gate API), normalizes
+   to findings.jsonl: {id, rule, file, line, severity, message}. Light triage/dedupe.
+   Model: nemotron-3.5-lightning-30b (fast, cheap, structured work).
+3. Maester (verifier). THE gate. For each finding: craft a PoC, run it in the network-cut sandbox
+   BEFORE any fix -> evidence/<id>.before.json. A finding advances only if pocReproduced==true. No
+   runnable PoC -> mark "gate-verified-only" and report honestly (degrade, never fake). After the fix:
+   re-run the same PoC (must now FAIL = vuln dead) AND confirm the SonarCloud gate is green ->
+   evidence/<id>.after.json. Model: nemotron-3.5-super-120b (reasoning, for PoC crafting).
+4. Blacksmith (= Tirion, the required coding agent). Writes the fix for ONE proven finding at a time,
+   tight single-file scoped prompt, hard timer, never backgrounded (the runaway lesson). Output:
+   fixes/<id>.diff. Model: via Tirion on NIM (nemotron-120b/550b).
+5. Raven (stenographer). Writes the honest morning report from the journal + evidence only: what was
+   proven, fixed, re-proven, gate status, and what was skipped and why. Output: report.md.
+   Model: nemotron-3-ultra-550b (writing quality).
+
+Data contracts (all on disk, all journaled): findings.jsonl -> evidence/<id>.before.json ->
+fixes/<id>.diff -> evidence/<id>.after.json -> report.md. Gate rule: no before-PoC reproduction =>
+no fix attempt; no after-PoC-dead AND green gate => no merge, reported as "attempted, not verified".
+
+Model routing + keys: a per-agent model map (above). Guardrail router: on 2-3 refusals/min from a
+model, that agent fails over to a fallback model and the new call is told it has a fallback that can
+tool-call. Multi-key rotation across OMEGA_MODEL_API_KEY, _KEY_2, ... so 5 agents share the ~40 req/min
+budget without starving. Second key pending from user.
