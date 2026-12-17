@@ -76,3 +76,23 @@ The working path (found by hand, cheaply, after a Tirion run went off the rails 
   open-ended "go investigate an undocumented integration" tasks — it burns hours and budget and still
   misses. From here: Tirion gets tight, single-file, time-boxed prompts only; investigation/wiring I
   do myself. The "let NVIDIA do all the heavy lifting" plan holds only for well-specified codegen.
+
+## SonarCloud, target repo, and the PoC sandbox (2026-12-17, morning, with you awake)
+- SonarCloud token: on the FREE plan, Scoped Organization Tokens are paid (Team+), so we use a
+  Personal Access Token. Generated in your logged-in browser (via DevTools), stored in gitignored
+  .sonar.token, validated against the API ({"valid":true}, account 5h1Vm). Not committed.
+- Target repo: OWASP NodeGoat cloned (shallow) into targets/ (gitignored). It is the thing the crew
+  will scan, exploit, fix, and re-prove. Deliberately a local clone, not a fork of your GitHub.
+- PoC sandbox: src/sandbox/sandbox.sh runs any PoC in a throwaway container with --network none,
+  --read-only root + tmpfs, memory/cpu/pids caps, target mounted READ-ONLY, and writes an evidence
+  JSON (poc, exitCode, pocReproduced, outputTail, networkCut). Proven three ways with evidence:
+  network is cut (NET-CUT), target is readable (name=owasp-nodejs-goat), filesystem write is refused
+  (EROFS). This is the "no PoC, no report" gate's muscle.
+
+## Decisions locked this morning
+- Tirion runaway was my fault: open-ended prompt + I backgrounded it, removing the time cap. Fix:
+  scoped prompts, hard timers I enforce, no backgrounding open-ended runs. Not a model/context issue.
+- Models: mixture across the 5 agents (per-agent model map), primary nemotron-3-ultra-550b, 120B
+  nemotron-3.5-super available for deeper reasoning. Multi-key rotation planned (OMEGA_MODEL_API_KEY,
+  _KEY_2, ...) so 5 agents are not choked by one key's ~40 req/min. Second key to come from user.
+- Nothing pushed to GitHub yet; all committed locally per "approved changes only".

@@ -13,3 +13,6 @@ NOTES/
 !.omega/first-run-evidence.json
 !.omega/framework/
 .runs/
+.sonar.token
+*.token
+targets/
