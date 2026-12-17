@@ -159,3 +159,18 @@ End to end, all on disk, all evidence-gated:
 Crew scripts now: ranger.sh, poc/eval-injection.js, raven.sh; sandbox.sh gained an optional /poc mount.
 Left: Lord Commander (wire the 5 onto the durable runner as ONE resumable run — the pull-the-plug
 demo on the real crew), guardrail/fallback router + key rotation, GoT README pass.
+
+## Lord Commander: the crew as ONE resumable run (2026-12-17) — pull-the-plug on the real crew
+- src/crew/lord-commander.ts defines the 5 agents as 5 journaled steps on the durable Runner
+  (ranger -> maester-before -> blacksmith -> maester-after -> raven), each shelling out to its script.
+- src/crew/rescan-gate.sh is Maester's static half: re-scan + confirm the rule's open count is 0.
+- PROVEN resumable for real: one run survived a mid-blacksmith interrupt (resumed, skipped the 2 done
+  steps) and then a maester-after failure from a gate-script bug (fixed, resumed, skipped 3 done steps
+  incl. the costly Tirion step, ran only maester-after + raven). Final journal = all 5 steps; gate
+  green; vuln dead. State lives entirely in .runs/crew/{journal.jsonl,state.json}.
+- Honest note on models: blacksmith uses a model (Tirion on NIM). ranger (SonarCloud API), maester
+  (sandbox proof) and raven (evidence template) are DETERMINISTIC by design — a verifier and a
+  reporter that cannot hallucinate is a feature, not a shortcut. The per-agent "model mixture" kicks
+  in as we add LLM-driven PoC generation for findings without a hand-written PoC (next).
+- Left: guardrail->fallback router + multi-key rotation (code), LLM PoC generation in Maester, the
+  unattended >=6h heartbeat loop, and the GoT README pass.

@@ -10,7 +10,7 @@ Every claim below is backed by a proof run in a disposable, network-severed sand
 
 - **Verdict:** SLAIN — vulnerability proven real, then proven dead.
 - **Before (the raven saw it live):** `pocReproduced=True`, network cut = `True`
-    - VULN-REPRODUCED: OS command executed via eval(req.body.preTax) => NW-RCE-1797512205239
+    - VULN-REPRODUCED: OS command executed via eval(req.body.preTax) => NW-RCE-1797512621274
 - **After the Blacksmith's work:** `pocReproduced=False`
     - NOT-REPRODUCED: injected payload did not execute. __NW_RCE=null
 - **The fix** (`.omega/crew/fixes/contributions-eval.diff`):
