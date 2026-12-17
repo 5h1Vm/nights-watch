@@ -129,3 +129,15 @@ Model routing + keys: a per-agent model map (above). Guardrail router: on 2-3 re
 model, that agent fails over to a fallback model and the new call is told it has a fallback that can
 tool-call. Multi-key rotation across OMEGA_MODEL_API_KEY, _KEY_2, ... so 5 agents share the ~40 req/min
 budget without starving. Second key pending from user.
+
+## Pipeline entry live: SonarCloud scan + Ranger (2026-12-17)
+- NodeGoat analyzed on SonarCloud (public project 5h1vm_nodegoat) via the official scanner Docker
+  image (no local install). Dashboard: sonarcloud.io/dashboard?id=5h1vm_nodegoat.
+- Ranger (src/crew/ranger.sh) pulls open findings -> .omega/crew/findings.jsonl (gitignored runtime).
+  First pull: 17 findings, incl. 4 CRITICAL vulnerabilities. Flagship target: javascript:S1523 eval
+  code-injection in app/routes/contributions.js (32-34) — exploitable and cleanly provable; plus a
+  ReDoS (S5852) in profile.js. These are the first things Maester will prove in the sandbox.
+- Second NVIDIA key added to .env for rotation. .env.example corrected (NIM base url, rotation keys,
+  fallback, sonar/github) with placeholders only.
+- Attribution: commits are authored as Shivam with NO Claude co-author trailer (prior local history
+  was rewritten to strip it). Any tooling credit goes in the README's acknowledgements, not commits.
