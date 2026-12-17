@@ -141,3 +141,21 @@ budget without starving. Second key pending from user.
   fallback, sonar/github) with placeholders only.
 - Attribution: commits are authored as Shivam with NO Claude co-author trailer (prior local history
   was rewritten to strip it). Any tooling credit goes in the README's acknowledgements, not commits.
+
+## FULL LOOP PROVEN on a real bug (2026-12-17) — the centerpiece
+Target finding: javascript:S1523 eval() code-injection in app/routes/contributions.js (32-34).
+End to end, all on disk, all evidence-gated:
+- Maester BEFORE: PoC (src/crew/poc/eval-injection.js) loads the REAL handler with its DB/config
+  requires stubbed (no Mongo), feeds a malicious req.body.preTax, and the injected payload executes
+  an OS command inside the network-cut sandbox. pocReproduced=true. -> evidence/contributions-eval.before.json
+- Blacksmith (TIRION, the required coding agent): tight single-file scoped prompt, 180s hard cap,
+  foreground. Replaced the three eval() calls with parseInt(req.body.X,10) in 45s / 5 tool calls /
+  62k tokens. Diff saved to fixes/contributions-eval.diff. (Same tool that ran 4h20m open-ended;
+  on a leash it is precise. That contrast is the lesson, demonstrated.)
+- Maester AFTER: same PoC now fails to execute (pocReproduced=false) AND a SonarCloud re-scan dropped
+  open javascript:S1523 findings from 3 to 0. Both halves of the gate green. -> evidence/...after.json
+- Raven (src/crew/raven.sh): deterministic, evidence-only morning report (a reporter that cannot lie).
+  Sample committed at docs/sample-morning-report.md.
+Crew scripts now: ranger.sh, poc/eval-injection.js, raven.sh; sandbox.sh gained an optional /poc mount.
+Left: Lord Commander (wire the 5 onto the durable runner as ONE resumable run — the pull-the-plug
+demo on the real crew), guardrail/fallback router + key rotation, GoT README pass.

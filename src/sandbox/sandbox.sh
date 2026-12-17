@@ -15,10 +15,12 @@ ts="$(date -u +%Y%m%dT%H%M%SZ)"
 name="nw-poc-$$-$RANDOM"
 abs_target="$(realpath "$TARGET")"
 
+poc_mount=()
+if [ -n "${NW_POC_DIR:-}" ]; then poc_mount=(-v "$(realpath "$NW_POC_DIR")":/poc:ro); fi
 out="$(docker run --rm --name "$name" \
   --network none --memory 512m --cpus 1 --pids-limit 256 \
   --read-only --tmpfs /tmp \
-  -v "$abs_target":/work:ro -w /work "$IMG" \
+  -v "$abs_target":/work:ro "${poc_mount[@]}" -w /work "$IMG" \
   sh -c "$POC" 2>&1)"
 code=$?
 
