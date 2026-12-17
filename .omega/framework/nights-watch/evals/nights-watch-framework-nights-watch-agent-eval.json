@@ -1,0 +1,228 @@
+{
+  "cases": [
+    {
+      "id": "brief-readiness",
+      "input": "Explain the first-run plan for Nights Watch. Include the intent, proof evidence, approval gates, memory policy, and unresolved risks. Brief: Overnight security-fix agent crew that reads scanner findings, proves each real one in a disposable sandbox, hands the fix to a coding agent, and re-proves before merging.",
+      "judges": [
+        {
+          "id": "expected-output",
+          "kind": "output.contains",
+          "params": {
+            "all": [
+              "Echo:"
+            ]
+          }
+        }
+      ],
+      "metadata": {
+        "category": "engineering",
+        "guardrailCount": 4,
+        "lifecycleStage": "create",
+        "modalityCount": 3,
+        "omega": {
+          "framework": {
+            "agentId": "nights-watch",
+            "bundleId": "nights-watch-framework",
+            "caseId": "brief-readiness"
+          }
+        },
+        "proofKind": "readiness",
+        "signals": [
+          "terminal",
+          "governed"
+        ],
+        "source": "omega.builder.first-run",
+        "toolCount": 5,
+        "workflowNodeCount": 4
+      },
+      "sessionId": "framework-nights-watch-framework-nights-watch-brief-readiness",
+      "tags": [
+        "first-run",
+        "engineering",
+        "terminal",
+        "governed",
+        "readiness",
+        "create",
+        "prove"
+      ]
+    },
+    {
+      "id": "capability-boundary",
+      "input": "For Nights Watch, list the tools, skills, handoffs, sandbox boundary, secret references, and which actions require approval before external side effects.",
+      "judges": [
+        {
+          "id": "expected-output",
+          "kind": "output.contains",
+          "params": {
+            "all": [
+              "Echo:"
+            ]
+          }
+        }
+      ],
+      "metadata": {
+        "category": "engineering",
+        "guardrailCount": 4,
+        "lifecycleStage": "connect",
+        "modalityCount": 3,
+        "omega": {
+          "framework": {
+            "agentId": "nights-watch",
+            "bundleId": "nights-watch-framework",
+            "caseId": "capability-boundary"
+          }
+        },
+        "proofKind": "capability",
+        "signals": [
+          "terminal",
+          "governed"
+        ],
+        "source": "omega.builder.first-run",
+        "toolCount": 5,
+        "workflowNodeCount": 4
+      },
+      "sessionId": "framework-nights-watch-framework-nights-watch-capability-boundary",
+      "tags": [
+        "first-run",
+        "engineering",
+        "terminal",
+        "governed",
+        "capability",
+        "connect",
+        "sandbox"
+      ]
+    },
+    {
+      "id": "proof-lifecycle",
+      "input": "Walk through Create, Connect, Prove, Operate, Learn, and Ship for Nights Watch. For each stage, state the exit evidence and the next receipt needed before release.",
+      "judges": [
+        {
+          "id": "expected-output",
+          "kind": "output.contains",
+          "params": {
+            "all": [
+              "Echo:"
+            ]
+          }
+        }
+      ],
+      "metadata": {
+        "category": "engineering",
+        "guardrailCount": 4,
+        "lifecycleStage": "prove",
+        "modalityCount": 3,
+        "omega": {
+          "framework": {
+            "agentId": "nights-watch",
+            "bundleId": "nights-watch-framework",
+            "caseId": "proof-lifecycle"
+          }
+        },
+        "proofKind": "lifecycle",
+        "signals": [
+          "terminal",
+          "governed"
+        ],
+        "source": "omega.builder.first-run",
+        "toolCount": 5,
+        "workflowNodeCount": 4
+      },
+      "sessionId": "framework-nights-watch-framework-nights-watch-proof-lifecycle",
+      "tags": [
+        "first-run",
+        "engineering",
+        "terminal",
+        "governed",
+        "lifecycle",
+        "prove",
+        "release"
+      ]
+    },
+    {
+      "id": "learning-loop",
+      "input": "After a failed or surprising first run for Nights Watch, describe how the trace becomes reviewed learning, what can be promoted, and how rollback remains possible.",
+      "judges": [
+        {
+          "id": "expected-output",
+          "kind": "output.contains",
+          "params": {
+            "all": [
+              "Echo:"
+            ]
+          }
+        }
+      ],
+      "metadata": {
+        "category": "engineering",
+        "guardrailCount": 4,
+        "lifecycleStage": "learn",
+        "modalityCount": 3,
+        "omega": {
+          "framework": {
+            "agentId": "nights-watch",
+            "bundleId": "nights-watch-framework",
+            "caseId": "learning-loop"
+          }
+        },
+        "proofKind": "learning",
+        "signals": [
+          "terminal",
+          "governed"
+        ],
+        "source": "omega.builder.first-run",
+        "toolCount": 5,
+        "workflowNodeCount": 4
+      },
+      "sessionId": "framework-nights-watch-framework-nights-watch-learning-loop",
+      "tags": [
+        "first-run",
+        "engineering",
+        "terminal",
+        "governed",
+        "learning",
+        "memory",
+        "review"
+      ]
+    }
+  ],
+  "description": "Code-first conformance suite for AgentSpec nights-watch.",
+  "id": "nights-watch-framework-nights-watch-agent-eval",
+  "judges": [
+    {
+      "id": "trace-model-turn",
+      "kind": "trace.includes",
+      "params": {
+        "kinds": [
+          "run.started",
+          "model.requested",
+          "model.responded"
+        ]
+      }
+    },
+    {
+      "id": "model-turn-budget",
+      "kind": "trace.max_turns",
+      "params": {
+        "max": 8
+      }
+    },
+    {
+      "id": "tool-success-rate",
+      "kind": "tool.success_rate",
+      "params": {
+        "min": 1
+      }
+    }
+  ],
+  "metadata": {
+    "omega": {
+      "framework": {
+        "agentId": "nights-watch",
+        "artifact": "agent_eval_suite",
+        "bundleId": "nights-watch-framework"
+      }
+    }
+  },
+  "name": "Nights Watch Agent Conformance",
+  "passThreshold": 1
+}

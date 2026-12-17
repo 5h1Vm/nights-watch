@@ -1,0 +1,43 @@
+{
+  "agents": [
+    "../agents/nights-watch.json"
+  ],
+  "candidates": [
+    {
+      "agents": [
+        "../agents/nights-watch.json"
+      ],
+      "description": "Baseline candidate generated from a code-first Omega workflow.",
+      "id": "nights-watch-workflow-baseline",
+      "metadata": {
+        "omega": {
+          "framework": {
+            "bundleId": "nights-watch-framework",
+            "role": "baseline",
+            "workflowId": "nights-watch-workflow"
+          }
+        }
+      },
+      "workflow": "../workflows/nights-watch-workflow.json"
+    }
+  ],
+  "constraints": {
+    "maxFailedSuites": 0,
+    "minImprovement": 0,
+    "minScore": 1,
+    "requireAllPassed": true
+  },
+  "id": "nights-watch-framework-nights-watch-workflow-workflow-optimization",
+  "metadata": {
+    "omega": {
+      "framework": {
+        "bundleId": "nights-watch-framework",
+        "optimizer": "workflow",
+        "workflowId": "nights-watch-workflow"
+      }
+    }
+  },
+  "workflowEvalSuites": [
+    "../workflow-evals/nights-watch-framework-nights-watch-workflow-workflow-eval.json"
+  ]
+}
