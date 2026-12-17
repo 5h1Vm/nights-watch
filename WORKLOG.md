@@ -186,3 +186,28 @@ Decision (keys: keyA = user's, key_2 = friend's, ~40 req/min each, ~80 combined)
 - NOTE: nvidia nemotron models are reasoning models; with a small max_tokens they return chain-of-
   thought in `content`. Real callers need adequate max_tokens + final-answer extraction, OR use
   Tirion for codegen. To settle in the Maester-generalization design.
+
+## Generic Maester prover built (2026-12-17)
+src/crew/maester.ts: proveFinding(finding, maxTries, timeCap). Tirion writes poc.js for an arbitrary
+finding, the network-cut sandbox referees it by execution, a second model (Nemotron via nim.ts)
+contests the PoC's legitimacy, leashed by tries + per-finding time cap, degrades to gate-only.
+src/crew/prove-one.ts is a bounded CLI tester. Typechecks clean. Not yet run end to end.
+
+## RULES RECEIVED — gap analysis against the real scorecard (2026-12-17)
+Qualification (ALL required): built with Tirion + repo connected to SonarQube + gate passes ON OUR
+MAIN BRANCH; agents RUN ON OMEGA, unattended >=6h, with a log in runs/; pull-the-plug test; <=3min demo.
+Scoring /100: 25 Tirion+Sonar, 25 Omega (roles, handoff, no repeated work after restart, long run),
+20 both-tools-together (Best = every change goes to Tirion, nothing merges until Sonar passes),
+20 "would a real team leave it running", 10 demo. Bonus: Best Morning Report (honest about failures).
+GAPS found:
+1. OMEGA must run the agents. Our orchestration runs on OUR durable runner, not Omega. This risks the
+   25 Omega points AND qualification. FIX: run the crew on Omega's durable runtime (omega run --durable
+   / Omega SDK), with our sandbox/ranger/tirion/gate/raven logic as the agents' tools. Our durable core
+   stays as the pattern/backup. PIVOT PENDING USER OK.
+2. OUR repo (nights-watch) must be connected to SonarQube with a GREEN gate on main. We only connected
+   the target (NodeGoat). FIX: push nights-watch to GitHub (required now), import to SonarCloud, pass
+   the gate. So the GitHub push is now a qualification dependency, not optional.
+3. 6h unattended run with the log committed in runs/ (currently .runs/ is gitignored). FIX: build the
+   loop, run >=6h, commit the log under runs/.
+Already strong: Tirion central (fixes), "Best" integration (no merge until Sonar+sandbox pass), honest
+evidence-gated morning report (matches the bonus exactly), real chore (security fixing).
