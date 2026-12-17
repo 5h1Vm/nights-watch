@@ -174,3 +174,15 @@ demo on the real crew), guardrail/fallback router + key rotation, GoT README pas
   in as we add LLM-driven PoC generation for findings without a hand-written PoC (next).
 - Left: guardrail->fallback router + multi-key rotation (code), LLM PoC generation in Maester, the
   unattended >=6h heartbeat loop, and the GoT README pass.
+
+## Two-key distribution: pooled, paced, failover (2026-12-17)
+Decision (keys: keyA = user's, key_2 = friend's, ~40 req/min each, ~80 combined):
+- Both keys are ONE pool, not primary+overflow. Every call goes to whichever key is free soonest,
+  each key paced by a token bucket to stay UNDER ~40/min (never deliberately trip a 429).
+- 429 safety net: a throttled key is benched 60s; the other carries the load.
+- Guardrail fallback: 3+ refusals in a minute -> switch to FALLBACK_MODEL (minimax-m3.1-flash).
+- Since the pipeline runs one agent at a time, the active agent (usually Maester) gets ~80/min.
+- Code: src/crew/llm/{keyring,nim,test-nim}.ts. Proven: 6 calls spread keyA=2 / key_2=4.
+- NOTE: nvidia nemotron models are reasoning models; with a small max_tokens they return chain-of-
+  thought in `content`. Real callers need adequate max_tokens + final-answer extraction, OR use
+  Tirion for codegen. To settle in the Maester-generalization design.
