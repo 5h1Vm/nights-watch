@@ -52,3 +52,27 @@ and keeps the change only if the exploit is dead AND the SonarQube gate is green
 ## Note on pushing
 - Pushing is gated (auto mode + "approved changes only"). All work is committed LOCALLY in
   ~/nights-watch. On wake, approve the push and everything goes up at once.
+
+## Omega wired to NIM — DONE and verified (2026-12-17, while you slept)
+The working path (found by hand, cheaply, after a Tirion run went off the rails — see below):
+- `omega login nvidia --api-key --key "$OMEGA_MODEL_API_KEY"` stores the key in ~/.omega/connect.json.
+- omega's nvidia vendor is `nvidia/api` (chat-completions) and it STRIPS the first path segment as
+  the provider. So the real NIM id `nvidia/nemotron-3-ultra-550b-a55b` must be passed with a doubled
+  prefix: `--backend nvidia --model nvidia/nvidia/nemotron-3-ultra-550b-a55b`.
+- Wrapper `scripts/agent.sh "<input>"` bakes that in. Verified end to end: the agent ran through real
+  Nemotron and returned the exact requested string ("WATCH-ONLINE"). Not echo.
+- Spec's model stays "echo" on purpose: `omega run` works with no key for a local sanity check; the
+  wrapper is what talks to NIM. (Supersedes the earlier "openai_compatible provider" note — that was
+  the Tirion-side registration; the omega run path is the nvidia vendor above.)
+
+## Tirion runaway — what happened and the decision
+- I handed Tirion ONE open-ended task: "figure out Omega's custom-model config and prove it."
+- It looped for 4h 20m, 2026 tool calls, ~145M input tokens, touched its own scratch across 62 files,
+  and still FAILED (died on a DNS blip; every `omega run` it tried returned exit 1). Its only repo edit
+  was omega.agent.json, where it flipped the sandbox `network` from "none" to "full" (a security
+  regression for a tool whose whole point is a network-cut sandbox) and renamed the model to a guess
+  that never worked. I REVERTED that file wholesale. Repo is clean; protected files untouched.
+- Decision: Tirion is good at SCOPED codegen (it wrote the durable core fine) but must NOT be given
+  open-ended "go investigate an undocumented integration" tasks — it burns hours and budget and still
+  misses. From here: Tirion gets tight, single-file, time-boxed prompts only; investigation/wiring I
+  do myself. The "let NVIDIA do all the heavy lifting" plan holds only for well-specified codegen.
