@@ -3,7 +3,7 @@
 // Durable and resumable: finished files are journaled, so a restart skips them.
 // After the backlog is cleared it keeps the watch until NW_WATCH_HOURS, then DAWN.
 import { app, fixOneFile, fileContext } from "./fix-crew.js";
-import { appendFileSync, mkdirSync, readFileSync, writeFileSync, existsSync } from "node:fs";
+import { appendFileSync, mkdirSync, readFileSync, writeFileSync, renameSync, existsSync } from "node:fs";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 
@@ -27,7 +27,7 @@ let resumed = false;
 if (existsSync(STATE)) { state = JSON.parse(readFileSync(STATE, "utf8")); resumed = true; }
 else state = { startedAt: Date.now(), cycles: 0, logFile: `${RUNS}/nightshift-${new Date().toISOString().replace(/[:.]/g, "-")}.log`, done: [] };
 
-function save() { writeFileSync(STATE, JSON.stringify(state, null, 2)); }
+function save() { const tmp = STATE + ".tmp"; writeFileSync(tmp, JSON.stringify(state, null, 2)); renameSync(tmp, STATE); }
 function log(msg: string) {
   const h = ((Date.now() - state.startedAt) / 3_600_000).toFixed(3);
   const line = `${new Date().toISOString()} [cycle ${state.cycles} | +${h}h] ${msg}`;
@@ -52,7 +52,8 @@ log(resumed
 
 // Scout the Wall for the current backlog.
 log("Ranger: scouting the Wall for open findings...");
-await run("/bin/bash", ["src/crew/ranger.sh"], { timeout: 120000, maxBuffer: 16 * 1024 * 1024 }).catch(() => {});
+const rangerOk = await run("/bin/bash", ["src/crew/ranger.sh"], { timeout: 120000, maxBuffer: 16 * 1024 * 1024 }).then(() => true, () => false);
+if (!rangerOk) log("Ranger could not reach SonarCloud: standing on the last known findings and NOT declaring all-clear.");
 const byFile = groupByFile(readFindings());
 const files = [...byFile.keys()].filter((f) => !state.done.includes(f));
 log(`Backlog: ${byFile.size} files with findings, ${files.length} not yet worked (${readFindings().length} findings total).`);
