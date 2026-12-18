@@ -18,3 +18,4 @@ NOTES/
 targets/
 coverage/
 runs/watch-state.json
+.reviews/

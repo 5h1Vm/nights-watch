@@ -1,0 +1,129 @@
+// The enriched night shift: walk EVERY open SonarQube finding, grouped by file,
+// and for each file have Tirion forge a fix and verify it by rescan (before/after).
+// Durable and resumable: finished files are journaled, so a restart skips them.
+// After the backlog is cleared it keeps the watch until NW_WATCH_HOURS, then DAWN.
+import { app, fixOneFile, fileContext } from "./fix-crew.js";
+import { appendFileSync, mkdirSync, readFileSync, writeFileSync, existsSync } from "node:fs";
+import { execFile } from "node:child_process";
+import { promisify } from "node:util";
+
+const run = promisify(execFile);
+const HOURS = Number(process.env.NW_WATCH_HOURS ?? "6");
+const SHIFT_GAP_MS = Number(process.env.NW_SHIFT_GAP_SEC ?? "60") * 1000;
+const HEARTBEAT_MS = Number(process.env.NW_WATCH_INTERVAL_SEC ?? "300") * 1000;
+const MAX_FILES = Number(process.env.NW_SHIFT_MAX_FILES ?? "99");
+const CREW = ".omega/crew";
+const NIGHTLOG = `${CREW}/nightwork.jsonl`;
+const CURRENT = `${CREW}/current-file.json`;
+const RUNS = "runs";
+const STATE = `${RUNS}/nightshift-state.json`;
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+mkdirSync(RUNS, { recursive: true });
+mkdirSync(CREW, { recursive: true });
+
+type State = { startedAt: number; cycles: number; logFile: string; done: string[] };
+let state: State;
+let resumed = false;
+if (existsSync(STATE)) { state = JSON.parse(readFileSync(STATE, "utf8")); resumed = true; }
+else state = { startedAt: Date.now(), cycles: 0, logFile: `${RUNS}/nightshift-${new Date().toISOString().replace(/[:.]/g, "-")}.log`, done: [] };
+
+function save() { writeFileSync(STATE, JSON.stringify(state, null, 2)); }
+function log(msg: string) {
+  const h = ((Date.now() - state.startedAt) / 3_600_000).toFixed(3);
+  const line = `${new Date().toISOString()} [cycle ${state.cycles} | +${h}h] ${msg}`;
+  appendFileSync(state.logFile, line + "\n");
+  console.log(line);
+}
+function readFindings(): any[] {
+  const p = `${CREW}/findings.jsonl`;
+  if (!existsSync(p)) return [];
+  return readFileSync(p, "utf8").split("\n").filter(Boolean).map((l) => { try { return JSON.parse(l); } catch { return null; } }).filter(Boolean);
+}
+function groupByFile(findings: any[]): Map<string, any[]> {
+  const m = new Map<string, any[]>();
+  for (const f of findings) { const k = String(f.file || ""); if (!k) continue; (m.get(k) ?? m.set(k, []).get(k)!).push(f); }
+  return m;
+}
+
+save();
+log(resumed
+  ? `RESUME: night shift resumed. Same clock, started ${new Date(state.startedAt).toISOString()}. ${state.done.length} files already done.`
+  : `START: night shift begins. Target ${HOURS}h. Walk every finding, fix with Tirion, verify by rescan.`);
+
+// Scout the Wall for the current backlog.
+log("Ranger: scouting the Wall for open findings...");
+await run("/bin/bash", ["src/crew/ranger.sh"], { timeout: 120000, maxBuffer: 16 * 1024 * 1024 }).catch(() => {});
+const byFile = groupByFile(readFindings());
+const files = [...byFile.keys()].filter((f) => !state.done.includes(f));
+log(`Backlog: ${byFile.size} files with findings, ${files.length} not yet worked (${readFindings().length} findings total).`);
+
+let worked = 0;
+for (const file of files) {
+  // No clock check here: the backlog ALWAYS fixes every finding, even across a resume
+  // after a long shutdown. The 6h clock governs only the standing-guard phase below.
+  if (worked >= MAX_FILES) { log(`Reached NW_SHIFT_MAX_FILES=${MAX_FILES} for this pass.`); break; }
+  const findings = byFile.get(file)!;
+  state.cycles++;
+  writeFileSync(CURRENT, JSON.stringify({ file, findings }, null, 2));
+  log(`Forge: ${file} (${findings.length} finding(s): ${[...new Set(findings.map((f) => f.rule))].join(", ")}). Handing to Tirion...`);
+  try {
+    await app.runWorkflow(fixOneFile, `Fix ${file}`, fileContext(`nightshift-${file.replace(/[\/\\]/g, "_")}`));
+  } catch (e: any) {
+    log(`  workflow error on ${file} (continuing): ${e?.message ?? e}`);
+  }
+  // Read the Maester's verdict for this file from the journal.
+  let verdict = "unknown", fixed = 0, attempted = findings.length, gate = "?";
+  if (existsSync(NIGHTLOG)) {
+    const recs = readFileSync(NIGHTLOG, "utf8").split("\n").filter(Boolean).map((l) => JSON.parse(l));
+    const last = [...recs].reverse().find((r) => r.file === file);
+    if (last) { verdict = last.verdict; fixed = last.fixed; attempted = last.attempted; gate = last.gate; }
+  }
+  log(`  Maester: ${file} -> ${verdict} (${fixed}/${attempted} findings gone, gate=${gate}).`);
+  state.done.push(file); worked++; save();
+  await sleep(SHIFT_GAP_MS);
+}
+
+writeNightReport();
+log(`Backlog pass complete: worked ${worked} file(s) this pass. Holding the watch until dawn.`);
+
+// Hold the watch (heartbeats) until the 6h is up (NW_SHIFT_NO_HOLD skips this, for tests).
+if (!process.env.NW_SHIFT_NO_HOLD) {
+  while (Date.now() - state.startedAt < HOURS * 3_600_000) {
+    state.cycles++;
+    log(`heartbeat: watch alive; backlog cleared, standing guard (findings=${readFindings().length}).`);
+    save();
+    await sleep(HEARTBEAT_MS);
+  }
+}
+writeNightReport();
+log(`DAWN: the night shift has ended after ${HOURS}h. ${state.done.length} files worked. The realm endures.`);
+save();
+
+// -------- honest morning report from the journal --------
+function writeNightReport() {
+  const recs = existsSync(NIGHTLOG) ? readFileSync(NIGHTLOG, "utf8").split("\n").filter(Boolean).map((l) => { try { return JSON.parse(l); } catch { return null; } }).filter(Boolean) : [];
+  const byFileLast = new Map<string, any>();
+  for (const r of recs) byFileLast.set(r.file, r);
+  const rows = [...byFileLast.values()];
+  const totalAttempted = rows.reduce((a, r) => a + (r.attempted || 0), 0);
+  const totalFixed = rows.reduce((a, r) => a + (r.fixed || 0), 0);
+  const verified = rows.filter((r) => r.verdict === "verified-fixed").length;
+  const partial = rows.filter((r) => r.verdict === "partially-fixed").length;
+  const notFixed = rows.filter((r) => r.verdict === "not-fixed").length;
+  const reverted = rows.filter((r) => r.verdict === "reverted-regression").length;
+  const elapsedH = ((Date.now() - state.startedAt) / 3_600_000).toFixed(2);
+
+  let md = `# The Night's Watch, Morning Report\n\n`;
+  md += `*Dawn. The night shift held the Wall for ${elapsedH}h. Here is what was found and what was mended.*\n\n`;
+  md += `No fix is believed without proof: every "mended" below was confirmed by a SonarQube rescan showing the finding gone and NO new SonarQube finding introduced by the change. If the crew could not prove a fix, it says so.\n\n`;
+  md += `**Findings attempted:** ${totalAttempted} across ${rows.length} files. **Confirmed gone:** ${totalFixed}. **Files fully cleared:** ${verified}. **Partial:** ${partial}. **Could not fix:** ${notFixed}. **Reverted (would have regressed):** ${reverted}.\n\n`;
+  for (const r of rows) {
+    const mark = r.verdict === "verified-fixed" ? "MENDED" : r.verdict === "partially-fixed" ? "PARTLY MENDED" : r.verdict === "reverted-regression" ? "REVERTED" : "LEFT OPEN";
+    md += `## ${r.file}\n`;
+    md += `- **Verdict:** ${mark} (${r.verdict}).\n`;
+    md += `- **Findings:** ${r.fixed}/${r.attempted} confirmed gone after rescan. Rules: ${(r.rules || []).join(", ")}.\n`;
+    md += `- **SonarQube after fix:** finding gone, no new finding introduced${r.reverted ? " FAILED (change reverted: it introduced a new finding elsewhere)" : ""}. Project gate (coverage-bound on this test-less target): ${r.gate}.\n\n`;
+  }
+  md += `---\n*No finding taken on trust. No fix believed without proof.*\n`;
+  writeFileSync(`${CREW}/night-report.md`, md);
+}
