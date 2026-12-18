@@ -12,7 +12,8 @@
     "demo": "tsx src/durable/longJob.ts",
     "prepack": "npm run check:scaffold",
     "test": "vitest run",
-    "coverage": "vitest run --coverage"
+    "coverage": "vitest run --coverage",
+    "studio": "tsc -p tsconfig.studio.json && omega dev --workflow dist/crew/omega/studio.js --no-open --port 8799 --host 127.0.0.1"
   },
   "dependencies": {
     "@future-agi/omega-core": "1.4.2"
