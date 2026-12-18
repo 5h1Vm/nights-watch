@@ -218,3 +218,16 @@ evidence-gated morning report (matches the bonus exactly), real chore (security 
 - First scan found 5 issues incl. 1 CRITICAL bug (sort without comparator). Fixed all 5 (sort
   comparator, non-backtracking JSON extract, [[ ]] shell tests). Re-scan: GATE = OK, 0 open issues.
 - This is the "SonarQube issues found and fixed where you can see it" criterion, on our own repo.
+
+## PORTED THE CREW ONTO OMEGA + pull-the-plug PROVEN (2026-12-18)
+- The crew now runs on Omega's workflow runtime (createOmega + defineWorkflow), not our own runner.
+  Real Omega tools (src/crew/omega/tools.ts) shell out to the proven crew scripts; Omega drives the
+  graph input -> ranger -> raven -> final as deterministic tool steps.
+- Durability = createWorkflowCheckpointer({ store: FileWorkflowRunStore, durability: "sync",
+  claimLeaseMs: 4000 }) + a stable threadId. A checkpoint is flushed before each step.
+- First run on Omega: Ranger pulled 14 findings, Raven wrote the honest report. Run-store written.
+- PULL-THE-PLUG proof (src/crew/omega/pullplug.ts): spawn the run, SIGKILL the whole process group
+  after Ranger checkpoints, then resume. Result: Ranger executed ONCE (completed step not repeated),
+  Raven retried (it was mid-flight). This is Omega's native resume-from-checkpoint. PASS.
+- Next: expand the Omega graph to the full five (maester-prove, blacksmith/Tirion, maester-verify,
+  merge gate); then the >=6h unattended run with the log committed under runs/.
