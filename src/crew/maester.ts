@@ -45,7 +45,9 @@ async function contest(f: Finding, poc: string, output: string): Promise<{ legit
   ];
   try {
     const r = await chat('maester-contester', messages, { maxTokens: 700 });
-    const m = r.text.match(/\{[\s\S]*\}/);
+    const a = r.text.indexOf('{');
+    const b = r.text.lastIndexOf('}');
+    const m = a >= 0 && b > a ? [r.text.slice(a, b + 1)] : null;
     if (m) { const v = JSON.parse(m[0]); return { legit: !!v.legit, reason: String(v.reason || '') }; }
     return { legit: true, reason: 'reviewer gave no clear verdict; sandbox execution stands as proof' };
   } catch { return { legit: true, reason: 'reviewer unavailable; relying on sandbox execution' }; }

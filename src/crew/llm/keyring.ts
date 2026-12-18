@@ -10,7 +10,7 @@ export class KeyRing {
   constructor(perKeyPerMin = 40) {
     const names = Object.keys(process.env)
       .filter(k => k === 'OMEGA_MODEL_API_KEY' || /^OMEGA_MODEL_API_KEY_[0-9]+$/.test(k))
-      .sort();
+      .sort((a, b) => a.localeCompare(b));
     this.slots = names
       .map(k => ({ name: k === 'OMEGA_MODEL_API_KEY' ? 'keyA' : 'key' + k.slice('OMEGA_MODEL_API_KEY'.length), key: String(process.env[k] || ''), nextFreeAt: 0, coolDownUntil: 0 }))
       .filter(s => s.key.length > 10);
