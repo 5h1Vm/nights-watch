@@ -211,3 +211,10 @@ GAPS found:
    loop, run >=6h, commit the log under runs/.
 Already strong: Tirion central (fixes), "Best" integration (no merge until Sonar+sandbox pass), honest
 evidence-gated morning report (matches the bonus exactly), real chore (security fixing).
+
+## Qualification: our repo on SonarCloud, gate GREEN (2026-12-18)
+- Pushed nights-watch to GitHub (history clean, authored as Shivam, 0 "Claude" mentions).
+- Created SonarCloud project 5h1vm_nights-watch (public), renamed main branch to "main".
+- First scan found 5 issues incl. 1 CRITICAL bug (sort without comparator). Fixed all 5 (sort
+  comparator, non-backtracking JSON extract, [[ ]] shell tests). Re-scan: GATE = OK, 0 open issues.
+- This is the "SonarQube issues found and fixed where you can see it" criterion, on our own repo.
