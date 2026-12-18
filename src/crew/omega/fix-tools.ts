@@ -23,6 +23,8 @@ function bump(key: string, n = 1) {
   l[key] = (l[key] || 0) + n;
   try { mkdirSync(CREW, { recursive: true }); writeFileSync(LEDGER, JSON.stringify(l, null, 2)); } catch {}
 }
+const NIM_KEYS = [process.env.OMEGA_MODEL_API_KEY, process.env.OMEGA_MODEL_API_KEY_2, process.env.OMEGA_MODEL_API_KEY_3].filter(Boolean) as string[];
+let keyCursor = 0;
 
 const noInput = jsonObjectSchema({}, {
   additionalProperties: true,
@@ -102,23 +104,45 @@ export const blacksmith_fix_file = tool({
   annotations: { title: "Blacksmith: Tirion fix file", ...ANN },
   async execute(): Promise<JsonObject> {
     logExec("blacksmith_fix_file");
-    bump("tirion_runs");
     const { file, findings } = current();
     if (!file || findings.length === 0) return { tool: "blacksmith_fix_file", status: "skipped", file, reason: "no current file/findings" };
     const abs = join(TARGET, file);
     const before = existsSync(abs) ? readFileSync(abs, "utf8") : "";
     const prompt = promptFor(file, findings);
-    const t = await bashc('cd "$NW_TARGET" && tirion --prompt "$NW_PROMPT"', 220000, {
-      NW_TARGET: TARGET, NW_PROMPT: prompt,
-      TIRION_BUILD_PROVIDER_PROFILE: "openai_compatible",
-      TIRION_BUILD_BASE_MODEL: "nvidia/nemotron-3-ultra-550b-a55b",
-    });
+
+    // Sequential fix with 3-key rotation + failover. Before each attempt the one Tirion
+    // profile's stored key is rotated to the next NIM key via the documented `tirion auth
+    // set` (piped over stdin, so it never lands in argv/ps). On a detectable rate-limit or
+    // auth error with no change, fail over to the next key; otherwise take the result.
+    const nKeys = NIM_KEYS.length || 1;
+    let out = "", usedKey = 0;
+    for (let a = 0; a < nKeys; a++) {
+      usedKey = (keyCursor + a) % nKeys;
+      bump("tirion_runs");
+      bump("key_" + (usedKey + 1));
+      if (NIM_KEYS.length) {
+        try { await bashc('printf %s "$NW_KEY" | tirion auth set openai_compatible >/dev/null 2>&1', 30000, { NW_KEY: NIM_KEYS[usedKey] }); } catch {}
+      }
+      let t: any;
+      try {
+        t = await bashc('cd "$NW_TARGET" && tirion --prompt "$NW_PROMPT"', 220000, {
+          NW_TARGET: TARGET, NW_PROMPT: prompt,
+          TIRION_BUILD_PROVIDER_PROFILE: "openai_compatible",
+          TIRION_BUILD_BASE_MODEL: "nvidia/nemotron-3-ultra-550b-a55b",
+        });
+      } catch (e: any) { t = e; }
+      out = String(t?.stdout ?? "") + String(t?.stderr ?? "");
+      const now = existsSync(abs) ? readFileSync(abs, "utf8") : "";
+      if (now !== before || !/429|rate.?limit|quota|too many requests|insufficient_quota|unauthorized|\b401\b/i.test(out)) break;
+      bump("key_failover");
+    }
+    keyCursor = (keyCursor + 1) % nKeys;
     const after = existsSync(abs) ? readFileSync(abs, "utf8") : "";
     const changed = before !== after;
     try { mkdirSync(FIXES, { recursive: true }); } catch {}
     const diff = await bashc('git -C "$NW_TARGET" --no-pager diff -- "$NW_FILE"', 30000, { NW_TARGET: TARGET, NW_FILE: file });
     try { appendFileSync(join(FIXES, file.replace(/[\/\\]/g, "_") + ".diff"), diff.stdout); } catch {}
-    return { tool: "blacksmith_fix_file", status: changed ? "forged" : "no-change", file, changed, tirionTail: (t.stdout + t.stderr).slice(-300), diffPreview: diff.stdout.slice(0, 700) };
+    return { tool: "blacksmith_fix_file", status: changed ? "forged" : "no-change", file, changed, keyUsed: usedKey + 1, tirionTail: out.slice(-300), diffPreview: diff.stdout.slice(0, 700) };
   },
 });
 

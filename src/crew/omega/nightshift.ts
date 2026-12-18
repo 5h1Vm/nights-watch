@@ -161,6 +161,7 @@ function writeNightReport() {
   md += `- **Lord Commander** (orchestrator): dispatched ${rows.length} file(s); the watch is durable and resumable.\n`;
   md += `- **Ranger** (SonarCloud scout): ${g("ranger_pulls")} findings pull(s).\n`;
   md += `- **Blacksmith / Tirion** (the forge): ${g("tirion_runs")} fix run(s) - the model work that writes the code.\n`;
+  md += `  - keys used - ${[1, 2, 3].map((k) => `key ${k}: ${g("key_" + k)}`).join(", ")}${g("key_failover") ? ` (failovers: ${g("key_failover")})` : ""}.\n`;
   md += `- **Maester** (prover): ${g("rescans")} SonarQube rescan(s), ${g("gate_checks")} gate check(s); verdicts: ${g("verified_fixed")} mended, ${g("partially_fixed")} partial, ${g("not_fixed")} left open, ${g("reverted_regression")} reverted.\n`;
   md += `- **Raven** (reporter): ${g("reports")} report write(s).\n\n`;
   md += `---\n*No finding taken on trust. No fix believed without proof.*\n`;
