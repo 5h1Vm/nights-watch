@@ -12,7 +12,7 @@ const count = (tool: string) =>
 for (const f of [EXEC, STORE]) { try { rmSync(f); } catch {} }
 
 console.log(">>> Starting the watch (child process)...");
-const child = spawn("npx", ["tsx", "src/crew/omega/run.ts"], {
+const child = spawn("node_modules/.bin/tsx", ["src/crew/omega/run.ts"], {
   env: { ...process.env, NW_DEMO_SLOW: "1" },
   stdio: "ignore",
   detached: true, // own process group, so we can kill npx AND its tsx/node worker
@@ -29,7 +29,7 @@ await sleep(4500); // let the crashed run's claim lease (4s) expire
 
 console.log(">>> Resuming on a fresh process...");
 await new Promise<void>((resolve) => {
-  const r = spawn("npx", ["tsx", "src/crew/omega/resume.ts"], { env: { ...process.env, NW_DEMO_SLOW: "" }, stdio: "inherit" });
+  const r = spawn("node_modules/.bin/tsx", ["src/crew/omega/resume.ts"], { env: { ...process.env, NW_DEMO_SLOW: "" }, stdio: "inherit" });
   r.on("exit", () => resolve());
 });
 

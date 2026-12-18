@@ -13,7 +13,7 @@ const noInput = jsonObjectSchema({}, {
 
 async function sh(script: string, args: string[], timeoutMs: number) {
   try {
-    const { stdout, stderr } = await run("bash", [script, ...args], {
+    const { stdout, stderr } = await run("/bin/bash", [script, ...args], {
       cwd: process.cwd(),
       timeout: timeoutMs,
       maxBuffer: 16 * 1024 * 1024,
