@@ -238,3 +238,12 @@ evidence-gated morning report (matches the bonus exactly), real chore (security 
   (absolute) so no S4036. Tirion runs via a login shell with the NIM build env.
 - End-to-end proof run: before pocReproduced=true -> Tirion eval->parseInt (~18s) -> after pocReproduced=false,
   rescan gate checked; Raven wrote the honest report. ~1m48s total.
+
+## THE LONG WATCH: durable >=6h unattended runner (2026-12-18)
+- src/crew/omega/watch.ts: runs the full loop once, then patrols on an interval, writing a heartbeat
+  log to runs/night-<ts>.log each cycle until NW_WATCH_HOURS elapse. Watch state persists to runs/.
+- Durability proven at TWO levels: (1) Omega's checkpointer resumes a killed pipeline mid-run without
+  repeating finished steps; (2) a SIGKILL of the watch itself resumes the SAME wall clock (RESUME line),
+  not a fresh 6h. Verified by killing mid-watch and restarting: elapsed stayed continuous to DAWN.
+- Tools are idempotent, so even a plug pulled mid-tool is safe (re-pull/re-scan/Tirion-skip-if-fixed).
+- Launch the real run: NW_WATCH_HOURS=6 NW_WATCH_INTERVAL_SEC=300 tsx src/crew/omega/watch.ts

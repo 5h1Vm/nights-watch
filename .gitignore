@@ -17,3 +17,4 @@ NOTES/
 *.token
 targets/
 coverage/
+runs/watch-state.json

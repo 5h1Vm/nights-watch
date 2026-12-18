@@ -34,6 +34,20 @@ export const nightsWatch = defineWorkflow({
   ],
 });
 
+// A light patrol: scout for findings only (cheap, no Docker), run ephemerally
+// each watch cycle so the run-store does not grow over hundreds of heartbeats.
+export const patrol = defineWorkflow({
+  name: "nights-watch-patrol",
+  description: "Light patrol: scout the Wall for new findings.",
+  steps: [inputStep("input"), toolStep("ranger", "ranger_pull"), outputStep("final")],
+});
+
+export const patrolContext = {
+  sessionId: "nights-watch",
+  userId: "lord-commander",
+  workspaceId: "nights-watch",
+};
+
 export const runContext = {
   threadId: THREAD,
   checkpointer,
