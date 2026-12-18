@@ -16,7 +16,7 @@ name="nw-poc-$$-$RANDOM"
 abs_target="$(realpath "$TARGET")"
 
 poc_mount=()
-if [ -n "${NW_POC_DIR:-}" ]; then poc_mount=(-v "$(realpath "$NW_POC_DIR")":/poc:ro); fi
+if [[ -n "${NW_POC_DIR:-}" ]]; then poc_mount=(-v "$(realpath "$NW_POC_DIR")":/poc:ro); fi
 out="$(docker run --rm --name "$name" \
   --network none --memory 512m --cpus 1 --pids-limit 256 \
   --read-only --tmpfs /tmp \

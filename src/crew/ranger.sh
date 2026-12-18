@@ -22,7 +22,7 @@ for attempt in 1 2 3 4 5 6; do
   curl -s -u "$TOKEN:" "$api/issues/search?componentKeys=$PKEY&organization=$ORG&types=VULNERABILITY,BUG&statuses=OPEN,CONFIRMED,REOPENED&ps=200" | python3 -I -c "$emit_issues" >> "$OUT" 2>/dev/null
   curl -s -u "$TOKEN:" "$api/hotspots/search?projectKey=$PKEY&ps=200" | python3 -I -c "$emit_hot" >> "$OUT" 2>/dev/null
   n=$(wc -l < "$OUT")
-  if [ "$n" -gt 0 ]; then break; fi
+  if [[ "$n" -gt 0 ]]; then break; fi
   echo "(analysis still processing, retry $attempt...)"; sleep 6
 done
 echo "findings written: $(wc -l < "$OUT") -> $OUT"
