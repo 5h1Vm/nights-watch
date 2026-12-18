@@ -17,6 +17,7 @@ const NIGHTLOG = `${CREW}/nightwork.jsonl`;
 const CURRENT = `${CREW}/current-file.json`;
 const RUNS = "runs";
 const STATE = `${RUNS}/nightshift-state.json`;
+const LEDGER = `${CREW}/ledger.json`;
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 mkdirSync(RUNS, { recursive: true });
 mkdirSync(CREW, { recursive: true });
@@ -26,10 +27,16 @@ mkdirSync(CREW, { recursive: true });
 const LOCK = `${RUNS}/nightshift.lock`;
 (function acquireLock() {
   const take = () => { const fd = openSync(LOCK, "wx"); writeSync(fd, String(process.pid)); closeSync(fd); };
+  const holderAlive = (pid: number): boolean => {
+    if (!(pid > 0)) return false;
+    try { process.kill(pid, 0); } catch { return false; }
+    // pid is alive, but the OS may have reused it for an unrelated process: confirm it is ours.
+    try { return readFileSync(`/proc/${pid}/cmdline`, "utf8").includes("nightshift"); } catch { return false; }
+  };
   try { take(); } catch {
-    let alive = false;
-    try { const pid = Number(readFileSync(LOCK, "utf8").trim()); if (pid > 0) { process.kill(pid, 0); alive = true; } } catch { alive = false; }
-    if (alive) { console.error(`nightshift: another instance holds ${LOCK}; refusing to run.`); process.exit(1); }
+    let pid = 0;
+    try { pid = Number(readFileSync(LOCK, "utf8").trim()); } catch {}
+    if (holderAlive(pid)) { console.error(`nightshift: another instance (pid ${pid}) holds ${LOCK}; refusing to run.`); process.exit(1); }
     try { unlinkSync(LOCK); } catch {}
     take();
   }
@@ -44,9 +51,10 @@ const freshState = (): State => ({ startedAt: Date.now(), cycles: 0, logFile: `$
 let state: State;
 let resumed = false;
 if (existsSync(STATE)) { try { state = JSON.parse(readFileSync(STATE, "utf8")); resumed = true; } catch { state = freshState(); } }
-else state = freshState();
+else { state = freshState(); try { writeFileSync(LEDGER, "{}"); } catch {} }
 
 function save() { const tmp = STATE + ".tmp"; writeFileSync(tmp, JSON.stringify(state, null, 2)); renameSync(tmp, STATE); }
+function bump(key: string, n = 1) { let l: Record<string, number> = {}; try { l = JSON.parse(readFileSync(LEDGER, "utf8")); } catch {} l[key] = (l[key] || 0) + n; try { writeFileSync(LEDGER, JSON.stringify(l, null, 2)); } catch {} }
 function log(msg: string) {
   const h = ((Date.now() - state.startedAt) / 3_600_000).toFixed(3);
   const line = `${new Date().toISOString()} [cycle ${state.cycles} | +${h}h] ${msg}`;
@@ -73,6 +81,7 @@ log(resumed
 log("Ranger: scouting the Wall for open findings...");
 const rangerOk = await run("/bin/bash", ["src/crew/ranger.sh"], { timeout: 120000, maxBuffer: 16 * 1024 * 1024 }).then(() => true, () => false);
 if (!rangerOk) log("Ranger could not reach SonarCloud: standing on the last known findings and NOT declaring all-clear.");
+else bump("ranger_pulls");
 const byFile = groupByFile(readFindings());
 const files = [...byFile.keys()].filter((f) => !state.done.includes(f));
 log(`Backlog: ${byFile.size} files with findings, ${files.length} not yet worked (${readFindings().length} findings total).`);
@@ -121,6 +130,7 @@ save();
 
 // -------- honest morning report from the journal --------
 function writeNightReport() {
+  bump("reports");
   const recs = existsSync(NIGHTLOG) ? readFileSync(NIGHTLOG, "utf8").split("\n").filter(Boolean).map((l) => { try { return JSON.parse(l); } catch { return null; } }).filter(Boolean) : [];
   const byFileLast = new Map<string, any>();
   for (const r of recs) byFileLast.set(r.file, r);
@@ -144,6 +154,15 @@ function writeNightReport() {
     md += `- **Findings:** ${r.fixed}/${r.attempted} confirmed gone after rescan. Rules: ${(r.rules || []).join(", ")}.\n`;
     md += `- **SonarQube after fix:** finding gone, no new finding introduced${r.reverted ? " FAILED (change reverted: it introduced a new finding elsewhere)" : ""}. Project gate (coverage-bound on this test-less target): ${r.gate}.\n\n`;
   }
+  let led: Record<string, number> = {};
+  try { led = JSON.parse(readFileSync(`${CREW}/ledger.json`, "utf8")); } catch {}
+  const g = (k: string) => led[k] || 0;
+  md += `## The Watch Ledger (this run, counts only)\n`;
+  md += `- **Lord Commander** (orchestrator): dispatched ${rows.length} file(s); the watch is durable and resumable.\n`;
+  md += `- **Ranger** (SonarCloud scout): ${g("ranger_pulls")} findings pull(s).\n`;
+  md += `- **Blacksmith / Tirion** (the forge): ${g("tirion_runs")} fix run(s) - the model work that writes the code.\n`;
+  md += `- **Maester** (prover): ${g("rescans")} SonarQube rescan(s), ${g("gate_checks")} gate check(s); verdicts: ${g("verified_fixed")} mended, ${g("partially_fixed")} partial, ${g("not_fixed")} left open, ${g("reverted_regression")} reverted.\n`;
+  md += `- **Raven** (reporter): ${g("reports")} report write(s).\n\n`;
   md += `---\n*No finding taken on trust. No fix believed without proof.*\n`;
   writeFileSync(`${CREW}/night-report.md`, md);
 }

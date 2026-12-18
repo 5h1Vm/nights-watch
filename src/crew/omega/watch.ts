@@ -17,10 +17,16 @@ mkdirSync(RUNS, { recursive: true });
 const LOCK = `${RUNS}/watch.lock`;
 (function acquireLock() {
   const take = () => { const fd = openSync(LOCK, "wx"); writeSync(fd, String(process.pid)); closeSync(fd); };
+  const holderAlive = (pid: number): boolean => {
+    if (!(pid > 0)) return false;
+    try { process.kill(pid, 0); } catch { return false; }
+    // pid is alive, but the OS may have reused it for an unrelated process: confirm it is ours.
+    try { return readFileSync(`/proc/${pid}/cmdline`, "utf8").includes("watch.ts"); } catch { return false; }
+  };
   try { take(); } catch {
-    let alive = false;
-    try { const pid = Number(readFileSync(LOCK, "utf8").trim()); if (pid > 0) { process.kill(pid, 0); alive = true; } } catch { alive = false; }
-    if (alive) { console.error(`watch: another instance holds ${LOCK}; refusing to run.`); process.exit(1); }
+    let pid = 0;
+    try { pid = Number(readFileSync(LOCK, "utf8").trim()); } catch {}
+    if (holderAlive(pid)) { console.error(`watch: another instance (pid ${pid}) holds ${LOCK}; refusing to run.`); process.exit(1); }
     try { unlinkSync(LOCK); } catch {}
     take();
   }

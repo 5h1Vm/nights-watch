@@ -6,7 +6,7 @@
 import { jsonObjectSchema, tool, type JsonObject } from "@future-agi/omega-core";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
-import { readFileSync, existsSync, appendFileSync, mkdirSync } from "node:fs";
+import { readFileSync, existsSync, appendFileSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 const run = promisify(execFile);
@@ -16,6 +16,13 @@ const CURRENT = join(CREW, "current-file.json");
 const NIGHTLOG = join(CREW, "nightwork.jsonl");
 const FIXES = join(CREW, "fixes");
 const EXEC_LOG = ".runs/omega/exec.log";
+const LEDGER = join(CREW, "ledger.json");
+function bump(key: string, n = 1) {
+  let l: Record<string, number> = {};
+  try { l = JSON.parse(readFileSync(LEDGER, "utf8")); } catch {}
+  l[key] = (l[key] || 0) + n;
+  try { mkdirSync(CREW, { recursive: true }); writeFileSync(LEDGER, JSON.stringify(l, null, 2)); } catch {}
+}
 
 const noInput = jsonObjectSchema({}, {
   additionalProperties: true,
@@ -95,6 +102,7 @@ export const blacksmith_fix_file = tool({
   annotations: { title: "Blacksmith: Tirion fix file", ...ANN },
   async execute(): Promise<JsonObject> {
     logExec("blacksmith_fix_file");
+    bump("tirion_runs");
     const { file, findings } = current();
     if (!file || findings.length === 0) return { tool: "blacksmith_fix_file", status: "skipped", file, reason: "no current file/findings" };
     const abs = join(TARGET, file);
@@ -132,9 +140,21 @@ export const maester_verify_file = tool({
     const beforeCounts = countByFile(before);
 
     const scan = await sh("src/crew/rescan.sh", [], 320000);
+    bump("rescans");
     await sh("src/crew/ranger.sh", [], 120000);
-    const after = readFindings();
-    const afterCounts = countByFile(after);
+    bump("ranger_pulls");
+    let after = readFindings();
+    let afterCounts = countByFile(after);
+    // SonarCloud's issue index can lag a few seconds behind the Compute Engine finishing.
+    // If the target file is not yet improved, settle and re-pull once before judging, so a
+    // real fix is never falsely recorded as not-fixed (observed on a cold first rescan).
+    if ((afterCounts[file] || 0) >= (beforeCounts[file] || 0) && (beforeCounts[file] || 0) > 0) {
+      await new Promise((r) => setTimeout(r, 12000));
+      await sh("src/crew/ranger.sh", [], 120000);
+      bump("ranger_pulls");
+      after = readFindings();
+      afterCounts = countByFile(after);
+    }
 
     const tBefore = beforeCounts[file] || 0;
     const tAfter = afterCounts[file] || 0;
@@ -151,6 +171,7 @@ export const maester_verify_file = tool({
     // NodeGoat's overall gate is bound by new-code coverage (it ships no tests), so it is
     // recorded for information only, never used to revert an otherwise-correct fix.
     const gate = (await sh("src/crew/gate-status.sh", [], 60000)).stdout.trim() || "UNKNOWN";
+    bump("gate_checks");
 
     let reverted = false;
     if (regression && file) {
@@ -161,6 +182,7 @@ export const maester_verify_file = tool({
       : tAfter === 0 && fixed > 0 ? "verified-fixed"
       : fixed > 0 ? "partially-fixed"
       : "not-fixed";
+    bump(verdict.replace(/-/g, "_"));
 
     const record = {
       ts: new Date().toISOString(), file,
