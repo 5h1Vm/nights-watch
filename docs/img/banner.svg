@@ -1,0 +1,96 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 380" width="1200" height="380" role="img" aria-label="The Night's Watch">
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#04060c"/>
+      <stop offset="0.55" stop-color="#0a1018"/>
+      <stop offset="1" stop-color="#101a28"/>
+    </linearGradient>
+    <linearGradient id="ice" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#eaf6fb"/>
+      <stop offset="0.5" stop-color="#a7cedd"/>
+      <stop offset="1" stop-color="#486f82"/>
+    </linearGradient>
+    <radialGradient id="moon" cx="0.42" cy="0.4" r="0.62">
+      <stop offset="0" stop-color="#f8f5ea"/>
+      <stop offset="0.75" stop-color="#d9d4c4"/>
+      <stop offset="1" stop-color="#aba594"/>
+    </radialGradient>
+    <radialGradient id="moonglow" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0" stop-color="#f8f5ea" stop-opacity="0.35"/>
+      <stop offset="1" stop-color="#f8f5ea" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="title" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffffff"/>
+      <stop offset="1" stop-color="#bcdcea"/>
+    </linearGradient>
+    <linearGradient id="mist" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#9ec9d8" stop-opacity="0"/>
+      <stop offset="1" stop-color="#9ec9d8" stop-opacity="0.18"/>
+    </linearGradient>
+  </defs>
+
+  <rect width="1200" height="380" fill="url(#sky)"/>
+
+  <!-- stars -->
+  <g fill="#ffffff">
+    <circle cx="48" cy="44" r="1.3" opacity="0.8"/><circle cx="120" cy="78" r="1" opacity="0.5"/>
+    <circle cx="190" cy="36" r="1.5" opacity="0.9"/><circle cx="250" cy="96" r="1" opacity="0.5"/>
+    <circle cx="300" cy="52" r="1.2" opacity="0.7"/><circle cx="360" cy="30" r="1" opacity="0.6"/>
+    <circle cx="90" cy="150" r="1.1" opacity="0.6"/><circle cx="160" cy="200" r="1" opacity="0.4"/>
+    <circle cx="40" cy="230" r="1.2" opacity="0.5"/><circle cx="420" cy="80" r="1.3" opacity="0.8"/>
+    <circle cx="470" cy="140" r="1" opacity="0.5"/><circle cx="520" cy="46" r="1.4" opacity="0.9"/>
+    <circle cx="600" cy="70" r="1" opacity="0.5"/><circle cx="660" cy="40" r="1.2" opacity="0.7"/>
+    <circle cx="720" cy="92" r="1" opacity="0.5"/><circle cx="780" cy="54" r="1.3" opacity="0.8"/>
+    <circle cx="840" cy="36" r="1" opacity="0.6"/><circle cx="900" cy="78" r="1.2" opacity="0.7"/>
+    <circle cx="560" cy="150" r="1" opacity="0.4"/><circle cx="640" cy="200" r="1.1" opacity="0.5"/>
+    <circle cx="760" cy="170" r="1" opacity="0.4"/><circle cx="960" cy="150" r="1.1" opacity="0.6"/>
+    <circle cx="1130" cy="56" r="1.3" opacity="0.8"/><circle cx="1170" cy="120" r="1" opacity="0.5"/>
+    <circle cx="1090" cy="210" r="1" opacity="0.4"/><circle cx="1000" cy="60" r="1" opacity="0.6"/>
+    <circle cx="240" cy="160" r="1" opacity="0.4"/><circle cx="330" cy="210" r="1.1" opacity="0.5"/>
+    <circle cx="880" cy="200" r="1" opacity="0.4"/><circle cx="700" cy="140" r="1" opacity="0.5"/>
+  </g>
+
+  <!-- moon with raven crossing it -->
+  <circle cx="1052" cy="92" r="78" fill="url(#moonglow)"/>
+  <circle cx="1052" cy="92" r="44" fill="url(#moon)"/>
+  <circle cx="1036" cy="78" r="6" fill="#c9c3b1" opacity="0.5"/>
+  <circle cx="1066" cy="104" r="4" fill="#c9c3b1" opacity="0.45"/>
+  <circle cx="1058" cy="74" r="3" fill="#c9c3b1" opacity="0.4"/>
+  <g fill="#06080e" transform="translate(1052,96) scale(0.9)">
+    <path d="M0,0 C-10,-5 -24,-9 -40,-2 C-26,-3 -14,1 -2,7 C-1,8 1,8 2,7 C14,1 26,-3 40,-2 C24,-9 10,-5 0,0 Z"/>
+    <path d="M0,-2 C-2,-8 -2,-14 0,-18 C2,-14 2,-8 0,-2 Z"/>
+  </g>
+
+  <!-- the Wall -->
+  <rect x="0" y="286" width="1200" height="94" fill="url(#ice)"/>
+  <rect x="0" y="276" width="1200" height="14" fill="url(#mist)"/>
+  <!-- crenellations -->
+  <g fill="url(#ice)">
+    <rect x="30" y="272" width="46" height="18"/><rect x="130" y="272" width="46" height="18"/>
+    <rect x="230" y="272" width="46" height="18"/><rect x="330" y="272" width="46" height="18"/>
+    <rect x="430" y="272" width="46" height="18"/><rect x="530" y="272" width="46" height="18"/>
+    <rect x="630" y="272" width="46" height="18"/><rect x="730" y="272" width="46" height="18"/>
+    <rect x="830" y="272" width="46" height="18"/><rect x="930" y="272" width="46" height="18"/>
+    <rect x="1030" y="272" width="46" height="18"/><rect x="1130" y="272" width="46" height="18"/>
+  </g>
+  <!-- vertical seams -->
+  <g stroke="#3c5f70" stroke-width="1" opacity="0.5">
+    <line x1="90" y1="290" x2="90" y2="380"/><line x1="210" y1="290" x2="210" y2="380"/>
+    <line x1="330" y1="290" x2="330" y2="380"/><line x1="450" y1="290" x2="450" y2="380"/>
+    <line x1="570" y1="290" x2="570" y2="380"/><line x1="690" y1="290" x2="690" y2="380"/>
+    <line x1="810" y1="290" x2="810" y2="380"/><line x1="930" y1="290" x2="930" y2="380"/>
+    <line x1="1050" y1="290" x2="1050" y2="380"/><line x1="1170" y1="290" x2="1170" y2="380"/>
+  </g>
+  <!-- horizontal courses -->
+  <g stroke="#ffffff" stroke-width="1" opacity="0.28">
+    <line x1="0" y1="318" x2="1200" y2="318"/><line x1="0" y1="348" x2="1200" y2="348"/>
+  </g>
+
+  <!-- title -->
+  <text x="600" y="152" text-anchor="middle" font-family="Georgia, 'Times New Roman', serif" font-size="66" font-weight="700" letter-spacing="7" fill="url(#title)">THE NIGHT&#8217;S WATCH</text>
+  <text x="600" y="192" text-anchor="middle" font-family="Georgia, 'Times New Roman', serif" font-size="20" letter-spacing="2" fill="#9cc2d2">An overnight crew that proves every security fix before dawn</text>
+  <text x="600" y="228" text-anchor="middle" font-family="Georgia, 'Times New Roman', serif" font-size="15" font-style="italic" fill="#6f90a1">&#8220;I am the sword in the darkness. I am the watcher on the walls.&#8221;</text>
+
+  <!-- sponsor line -->
+  <text x="600" y="258" text-anchor="middle" font-family="Verdana, sans-serif" font-size="11" letter-spacing="3" fill="#56748a">BUILT WITH TIRION &#183; RUN ON OMEGA &#183; GUARDED BY SONARQUBE</text>
+</svg>
