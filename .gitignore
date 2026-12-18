@@ -16,3 +16,4 @@ NOTES/
 .sonar.token
 *.token
 targets/
+coverage/
