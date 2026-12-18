@@ -3,7 +3,7 @@
 // Durable and resumable: finished files are journaled, so a restart skips them.
 // After the backlog is cleared it keeps the watch until NW_WATCH_HOURS, then DAWN.
 import { app, fixOneFile, fileContext } from "./fix-crew.js";
-import { appendFileSync, mkdirSync, readFileSync, writeFileSync, renameSync, existsSync } from "node:fs";
+import { appendFileSync, mkdirSync, readFileSync, writeFileSync, renameSync, existsSync, openSync, writeSync, closeSync, unlinkSync } from "node:fs";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 
@@ -21,11 +21,30 @@ const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 mkdirSync(RUNS, { recursive: true });
 mkdirSync(CREW, { recursive: true });
 
+// Singleton lock: refuse a second night shift over the same state (a killed run's
+// stale lock is reclaimed once its pid is gone). Protects the resume state.
+const LOCK = `${RUNS}/nightshift.lock`;
+(function acquireLock() {
+  const take = () => { const fd = openSync(LOCK, "wx"); writeSync(fd, String(process.pid)); closeSync(fd); };
+  try { take(); } catch {
+    let alive = false;
+    try { const pid = Number(readFileSync(LOCK, "utf8").trim()); if (pid > 0) { process.kill(pid, 0); alive = true; } } catch { alive = false; }
+    if (alive) { console.error(`nightshift: another instance holds ${LOCK}; refusing to run.`); process.exit(1); }
+    try { unlinkSync(LOCK); } catch {}
+    take();
+  }
+  const release = () => { try { unlinkSync(LOCK); } catch {} };
+  process.on("exit", release);
+  process.on("SIGINT", () => { release(); process.exit(130); });
+  process.on("SIGTERM", () => { release(); process.exit(143); });
+})();
+
 type State = { startedAt: number; cycles: number; logFile: string; done: string[] };
+const freshState = (): State => ({ startedAt: Date.now(), cycles: 0, logFile: `${RUNS}/nightshift-${new Date().toISOString().replace(/[:.]/g, "-")}.log`, done: [] });
 let state: State;
 let resumed = false;
-if (existsSync(STATE)) { state = JSON.parse(readFileSync(STATE, "utf8")); resumed = true; }
-else state = { startedAt: Date.now(), cycles: 0, logFile: `${RUNS}/nightshift-${new Date().toISOString().replace(/[:.]/g, "-")}.log`, done: [] };
+if (existsSync(STATE)) { try { state = JSON.parse(readFileSync(STATE, "utf8")); resumed = true; } catch { state = freshState(); } }
+else state = freshState();
 
 function save() { const tmp = STATE + ".tmp"; writeFileSync(tmp, JSON.stringify(state, null, 2)); renameSync(tmp, STATE); }
 function log(msg: string) {

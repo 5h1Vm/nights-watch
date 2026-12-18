@@ -3,7 +3,7 @@
 // writing a heartbeat log under runs/ every cycle. State is persisted to runs/, so a
 // pulled plug resumes the SAME wall-clock watch (not a fresh 6 hours) and logs a RESUME.
 import { app, nightsWatch, patrol, runContext, patrolContext } from "./crew.js";
-import { appendFileSync, mkdirSync, readFileSync, writeFileSync, existsSync } from "node:fs";
+import { appendFileSync, mkdirSync, readFileSync, writeFileSync, renameSync, existsSync, openSync, writeSync, closeSync, unlinkSync } from "node:fs";
 
 const HOURS = Number(process.env.NW_WATCH_HOURS ?? "6");
 const INTERVAL_MS = Number(process.env.NW_WATCH_INTERVAL_SEC ?? "300") * 1000;
@@ -12,24 +12,43 @@ const RUNS = "runs";
 const STATE = `${RUNS}/watch-state.json`;
 mkdirSync(RUNS, { recursive: true });
 
+// Singleton lock: refuse to run a second watch over the same state (a killed run's
+// stale lock is reclaimed once its pid is gone). Protects the resume state.
+const LOCK = `${RUNS}/watch.lock`;
+(function acquireLock() {
+  const take = () => { const fd = openSync(LOCK, "wx"); writeSync(fd, String(process.pid)); closeSync(fd); };
+  try { take(); } catch {
+    let alive = false;
+    try { const pid = Number(readFileSync(LOCK, "utf8").trim()); if (pid > 0) { process.kill(pid, 0); alive = true; } } catch { alive = false; }
+    if (alive) { console.error(`watch: another instance holds ${LOCK}; refusing to run.`); process.exit(1); }
+    try { unlinkSync(LOCK); } catch {}
+    take();
+  }
+  const release = () => { try { unlinkSync(LOCK); } catch {} };
+  process.on("exit", release);
+  process.on("SIGINT", () => { release(); process.exit(130); });
+  process.on("SIGTERM", () => { release(); process.exit(143); });
+})();
+
 type State = { startedAt: number; cycles: number; initialDone: boolean; logFile: string };
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
+const freshState = (): State => ({
+  startedAt: Date.now(),
+  cycles: 0,
+  initialDone: false,
+  logFile: `${RUNS}/night-${new Date().toISOString().replace(/[:.]/g, "-")}.log`,
+});
 let state: State;
 let resumed = false;
 if (existsSync(STATE)) {
-  state = JSON.parse(readFileSync(STATE, "utf8"));
-  resumed = true;
+  try { state = JSON.parse(readFileSync(STATE, "utf8")); resumed = true; }
+  catch { state = freshState(); resumed = false; }
 } else {
-  state = {
-    startedAt: Date.now(),
-    cycles: 0,
-    initialDone: false,
-    logFile: `${RUNS}/night-${new Date().toISOString().replace(/[:.]/g, "-")}.log`,
-  };
+  state = freshState();
 }
 
-function save() { writeFileSync(STATE, JSON.stringify(state, null, 2)); }
+function save() { const tmp = STATE + ".tmp"; writeFileSync(tmp, JSON.stringify(state, null, 2)); renameSync(tmp, STATE); }
 function log(msg: string) {
   const elapsedH = ((Date.now() - state.startedAt) / 3_600_000).toFixed(3);
   const line = `${new Date().toISOString()} [cycle ${state.cycles} | +${elapsedH}h] ${msg}`;
@@ -49,6 +68,10 @@ if (!state.initialDone && !SKIP_FULL) {
   } catch (e: any) {
     log(`Initial patrol error (continuing watch): ${e?.message ?? e}`);
   }
+  state.initialDone = true;
+  save();
+} else if (!state.initialDone && SKIP_FULL) {
+  log("Skipping the initial full loop (NW_WATCH_SKIP_FULL=1).");
   state.initialDone = true;
   save();
 }
