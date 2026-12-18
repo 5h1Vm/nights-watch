@@ -26,6 +26,9 @@ export const nightsWatch = defineWorkflow({
   steps: [
     inputStep("input"),
     toolStep("ranger", "ranger_pull"),
+    toolStep("maester-before", "maester_prove"),
+    toolStep("blacksmith", "blacksmith_fix"),
+    toolStep("maester-after", "maester_verify"),
     toolStep("raven", "raven_report"),
     outputStep("final"),
   ],

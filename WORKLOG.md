@@ -231,3 +231,10 @@ evidence-gated morning report (matches the bonus exactly), real chore (security 
   Raven retried (it was mid-flight). This is Omega's native resume-from-checkpoint. PASS.
 - Next: expand the Omega graph to the full five (maester-prove, blacksmith/Tirion, maester-verify,
   merge gate); then the >=6h unattended run with the log committed under runs/.
+
+## FULL 5-AGENT CREW ON OMEGA, end-to-end (2026-12-18)
+- Omega graph now: input -> ranger -> maester-before -> blacksmith(Tirion) -> maester-after(+gate) -> raven -> final.
+- Tools (src/crew/omega/tools.ts) wrap the proven scripts; every external command goes through /bin/bash
+  (absolute) so no S4036. Tirion runs via a login shell with the NIM build env.
+- End-to-end proof run: before pocReproduced=true -> Tirion eval->parseInt (~18s) -> after pocReproduced=false,
+  rescan gate checked; Raven wrote the honest report. ~1m48s total.
