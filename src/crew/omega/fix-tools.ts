@@ -169,11 +169,14 @@ export const maester_verify_file = tool({
     bump("ranger_pulls");
     let after = readFindings();
     let afterCounts = countByFile(after);
-    // SonarCloud's issue index can lag a few seconds behind the Compute Engine finishing.
-    // If the target file is not yet improved, settle and re-pull once before judging, so a
-    // real fix is never falsely recorded as not-fixed (observed on a cold first rescan).
+    // SonarCloud's issue index can lag the Compute Engine, and if the machine slept mid-verify
+    // the first reading can be taken against a long-stale analysis. If the target file still
+    // looks unfixed, run ONE fresh rescan of the current tree and re-read before judging, so a
+    // real fix is never falsely recorded as not-fixed (seen on cold rescans and across a sleep).
     if ((afterCounts[file] || 0) >= (beforeCounts[file] || 0) && (beforeCounts[file] || 0) > 0) {
       await new Promise((r) => setTimeout(r, 12000));
+      await sh("src/crew/rescan.sh", [], 320000);
+      bump("rescans");
       await sh("src/crew/ranger.sh", [], 120000);
       bump("ranger_pulls");
       after = readFindings();
