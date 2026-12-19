@@ -128,7 +128,7 @@ export const blacksmith_fix_file = tool({
         t = await bashc('cd "$NW_TARGET" && tirion --prompt "$NW_PROMPT"', 220000, {
           NW_TARGET: TARGET, NW_PROMPT: prompt,
           TIRION_BUILD_PROVIDER_PROFILE: "openai_compatible",
-          TIRION_BUILD_BASE_MODEL: "nvidia/nemotron-3-ultra-550b-a55b",
+          TIRION_BUILD_BASE_MODEL: process.env.NW_BUILD_MODEL ?? "nvidia/nemotron-3.5-super-vl-120b-a12b",
         });
       } catch (e: any) { t = e; }
       out = String(t?.stdout ?? "") + String(t?.stderr ?? "");
