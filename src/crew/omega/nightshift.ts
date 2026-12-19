@@ -25,7 +25,7 @@ mkdirSync(CREW, { recursive: true });
 // Singleton lock: refuse a second night shift over the same state (a killed run's
 // stale lock is reclaimed once its pid is gone). Protects the resume state.
 const LOCK = `${RUNS}/nightshift.lock`;
-(function acquireLock() {
+if (!process.env.NW_REPORT_ONLY) (function acquireLock() {
   const take = () => { const fd = openSync(LOCK, "wx"); writeSync(fd, String(process.pid)); closeSync(fd); };
   const holderAlive = (pid: number): boolean => {
     if (!(pid > 0)) return false;
@@ -46,12 +46,13 @@ const LOCK = `${RUNS}/nightshift.lock`;
   process.on("SIGTERM", () => { release(); process.exit(143); });
 })();
 
-type State = { startedAt: number; cycles: number; logFile: string; done: string[] };
+type State = { startedAt: number; cycles: number; logFile: string; done: string[]; endedAt?: number };
 const freshState = (): State => ({ startedAt: Date.now(), cycles: 0, logFile: `${RUNS}/nightshift-${new Date().toISOString().replace(/[:.]/g, "-")}.log`, done: [] });
 let state: State;
 let resumed = false;
 if (existsSync(STATE)) { try { state = JSON.parse(readFileSync(STATE, "utf8")); resumed = true; } catch { state = freshState(); } }
 else { state = freshState(); try { writeFileSync(LEDGER, "{}"); } catch {} }
+if (process.env.NW_REPORT_ONLY) { writeNightReport(); process.exit(0); }
 
 function save() { const tmp = STATE + ".tmp"; writeFileSync(tmp, JSON.stringify(state, null, 2)); renameSync(tmp, STATE); }
 function bump(key: string, n = 1) { let l: Record<string, number> = {}; try { l = JSON.parse(readFileSync(LEDGER, "utf8")); } catch {} l[key] = (l[key] || 0) + n; try { writeFileSync(LEDGER, JSON.stringify(l, null, 2)); } catch {} }
@@ -124,13 +125,14 @@ if (!process.env.NW_SHIFT_NO_HOLD) {
     await sleep(HEARTBEAT_MS);
   }
 }
+state.endedAt = Date.now();
 writeNightReport();
 log(`DAWN: the night shift has ended after ${HOURS}h. ${state.done.length} files worked. The realm endures.`);
 save();
 
 // -------- honest morning report from the journal --------
 function writeNightReport() {
-  bump("reports");
+  if (!process.env.NW_REPORT_ONLY) bump("reports");
   const recs = existsSync(NIGHTLOG) ? readFileSync(NIGHTLOG, "utf8").split("\n").filter(Boolean).map((l) => { try { return JSON.parse(l); } catch { return null; } }).filter(Boolean) : [];
   const byFileLast = new Map<string, any>();
   for (const r of recs) byFileLast.set(r.file, r);
@@ -141,7 +143,7 @@ function writeNightReport() {
   const partial = rows.filter((r) => r.verdict === "partially-fixed").length;
   const notFixed = rows.filter((r) => r.verdict === "not-fixed").length;
   const reverted = rows.filter((r) => r.verdict === "reverted-regression").length;
-  const elapsedH = ((Date.now() - state.startedAt) / 3_600_000).toFixed(2);
+  const elapsedH = (((state.endedAt ?? Date.now()) - state.startedAt) / 3_600_000).toFixed(2);
 
   let md = `# The Night's Watch, Morning Report\n\n`;
   md += `*Dawn. The night shift held the Wall for ${elapsedH}h. Here is what was found and what was mended.*\n\n`;
@@ -149,10 +151,15 @@ function writeNightReport() {
   md += `**Findings attempted:** ${totalAttempted} across ${rows.length} files. **Confirmed gone:** ${totalFixed}. **Files fully cleared:** ${verified}. **Partial:** ${partial}. **Could not fix:** ${notFixed}. **Reverted (would have regressed):** ${reverted}.\n\n`;
   for (const r of rows) {
     const mark = r.verdict === "verified-fixed" ? "MENDED" : r.verdict === "partially-fixed" ? "PARTLY MENDED" : r.verdict === "reverted-regression" ? "REVERTED" : "LEFT OPEN";
+    const proof =
+      r.verdict === "verified-fixed" ? `${r.fixed}/${r.attempted} finding(s) gone after rescan, and no new finding introduced.`
+      : r.verdict === "partially-fixed" ? `${r.fixed}/${r.attempted} finding(s) gone after rescan; the rest are still present. No new finding introduced.`
+      : r.verdict === "reverted-regression" ? `change REVERTED — it would have introduced a new finding, so the Maester rolled the file back to its original state. Nothing is claimed.`
+      : `the finding is still present after rescan — no fix proven, so nothing is claimed.`;
     md += `## ${r.file}\n`;
     md += `- **Verdict:** ${mark} (${r.verdict}).\n`;
     md += `- **Findings:** ${r.fixed}/${r.attempted} confirmed gone after rescan. Rules: ${(r.rules || []).join(", ")}.\n`;
-    md += `- **SonarQube after fix:** finding gone, no new finding introduced${r.reverted ? " FAILED (change reverted: it introduced a new finding elsewhere)" : ""}. Project gate (coverage-bound on this test-less target): ${r.gate}.\n\n`;
+    md += `- **SonarQube after fix:** ${proof} Project gate (coverage-bound on this test-less target): ${r.gate}.\n\n`;
   }
   let led: Record<string, number> = {};
   try { led = JSON.parse(readFileSync(`${CREW}/ledger.json`, "utf8")); } catch {}
