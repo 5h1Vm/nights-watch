@@ -113,7 +113,7 @@ export const blacksmith_fix_file = tool({
     // Sequential fix with 3-key rotation + failover. Before each attempt the one Tirion
     // profile's stored key is rotated to the next NIM key via the documented `tirion auth
     // set` (piped over stdin, so it never lands in argv/ps). On a detectable rate-limit or
-    // auth error with no change, fail over to the next key; otherwise take the result.
+    // auth error, OR simply produces no edit, retry with the next key; stop as soon as the file actually changes.
     const nKeys = NIM_KEYS.length || 1;
     let out = "", usedKey = 0;
     for (let a = 0; a < nKeys; a++) {
@@ -133,7 +133,7 @@ export const blacksmith_fix_file = tool({
       } catch (e: any) { t = e; }
       out = String(t?.stdout ?? "") + String(t?.stderr ?? "");
       const now = existsSync(abs) ? readFileSync(abs, "utf8") : "";
-      if (now !== before || !/429|rate.?limit|quota|too many requests|insufficient_quota|unauthorized|\b401\b/i.test(out)) break;
+      if (now !== before) break; // took the change; else retry with the next key — covers a rate-limit/auth error AND a no-edit miss (e.g. the overnight profile.js S5852 that Tirion left unchanged)
       bump("key_failover");
     }
     keyCursor = (keyCursor + 1) % nKeys;
