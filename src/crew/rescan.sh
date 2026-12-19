@@ -6,13 +6,16 @@
 set -uo pipefail
 cd "$(dirname "$0")/../.."
 [[ -s .sonar.token ]] || { echo "rescan: .sonar.token missing or empty" >&2; exit 2; }
-[[ -d targets/nodegoat ]] || { echo "rescan: targets/nodegoat missing" >&2; exit 2; }
+NW_TARGET="${NW_TARGET:-targets/nodegoat}"
+NW_SOURCES="${NW_SOURCES:-.}"
+NW_EXCLUSIONS="${NW_EXCLUSIONS:-**/node_modules/**,**/dist/**,**/build/**,**/*.min.js,**/vendor/**,**/coverage/**,**/*.map,**/test/**,**/tests/**}"
+[[ -d "$NW_TARGET" ]] || { echo "rescan: $NW_TARGET missing" >&2; exit 2; }
 TOKEN="$(cat .sonar.token)"
 ORG="${NW_SONAR_ORG:-5h1vm}"; PKEY="${NW_SONAR_PROJECT:-5h1vm_nodegoat}"
 OUT="$(timeout 320 docker run --rm -e SONAR_TOKEN="$TOKEN" -e SONAR_HOST_URL="https://sonarcloud.io" \
-  -v "$(realpath targets/nodegoat)":/usr/src sonarsource/sonar-scanner-cli \
-  -Dsonar.organization="$ORG" -Dsonar.projectKey="$PKEY" -Dsonar.sources=app \
-  -Dsonar.exclusions="**/node_modules/**,**/test/**,**/*.min.js" 2>&1)"; rc=$?
+  -v "$(realpath "$NW_TARGET")":/usr/src sonarsource/sonar-scanner-cli \
+  -Dsonar.organization="$ORG" -Dsonar.projectKey="$PKEY" -Dsonar.sources="$NW_SOURCES" \
+  -Dsonar.exclusions="$NW_EXCLUSIONS" 2>&1)"; rc=$?
 CE="$(printf '%s' "$OUT" | grep -oE 'ce/task\?id=[A-Za-z0-9_-]+' | head -1 | sed 's/.*id=//')"
 if [[ -z "$CE" ]]; then
   echo "rescan: scanner produced no CE task (exit $rc)" >&2

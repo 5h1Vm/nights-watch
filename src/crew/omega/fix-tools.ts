@@ -10,8 +10,8 @@ import { readFileSync, existsSync, appendFileSync, mkdirSync, writeFileSync } fr
 import { join } from "node:path";
 
 const run = promisify(execFile);
-const TARGET = "targets/nodegoat";
-const CREW = ".omega/crew";
+const TARGET = process.env.NW_TARGET ?? "targets/nodegoat";
+const CREW = process.env.NW_CREW_DIR ?? ".omega/crew";
 const CURRENT = join(CREW, "current-file.json");
 const NIGHTLOG = join(CREW, "nightwork.jsonl");
 const FIXES = join(CREW, "fixes");

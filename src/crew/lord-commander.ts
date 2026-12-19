@@ -8,7 +8,7 @@ import { Runner } from '../durable/runner.js';
 const CREW = '.omega/crew';
 const EVID = join(CREW, 'evidence');
 const FIXES = join(CREW, 'fixes');
-const TARGET = 'targets/nodegoat';
+const TARGET = process.env.NW_TARGET ?? 'targets/nodegoat';
 const SLUG = 'contributions-eval';
 const POC_CMD = 'node /poc/eval-injection.js /work';
 const HANDLER = join(TARGET, 'app/routes/contributions.js');
