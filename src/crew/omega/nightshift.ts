@@ -3,7 +3,8 @@
 // Durable and resumable: finished files are journaled, so a restart skips them.
 // After the backlog is cleared it keeps the watch until NW_WATCH_HOURS, then DAWN.
 import { app, fixOneFile, fileContext } from "./fix-crew.js";
-import { appendFileSync, mkdirSync, readFileSync, writeFileSync, renameSync, existsSync, openSync, writeSync, closeSync, unlinkSync } from "node:fs";
+import { acquireLock } from "./lock.js";
+import { appendFileSync, mkdirSync, readFileSync, writeFileSync, renameSync, existsSync } from "node:fs";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 
@@ -25,26 +26,7 @@ mkdirSync(CREW, { recursive: true });
 // Singleton lock: refuse a second night shift over the same state (a killed run's
 // stale lock is reclaimed once its pid is gone). Protects the resume state.
 const LOCK = `${RUNS}/nightshift.lock`;
-if (!process.env.NW_REPORT_ONLY) (function acquireLock() {
-  const take = () => { const fd = openSync(LOCK, "wx"); writeSync(fd, String(process.pid)); closeSync(fd); };
-  const holderAlive = (pid: number): boolean => {
-    if (!(pid > 0)) return false;
-    try { process.kill(pid, 0); } catch { return false; }
-    // pid is alive, but the OS may have reused it for an unrelated process: confirm it is ours.
-    try { return readFileSync(`/proc/${pid}/cmdline`, "utf8").includes("nightshift"); } catch { return false; }
-  };
-  try { take(); } catch {
-    let pid = 0;
-    try { pid = Number(readFileSync(LOCK, "utf8").trim()); } catch {}
-    if (holderAlive(pid)) { console.error(`nightshift: another instance (pid ${pid}) holds ${LOCK}; refusing to run.`); process.exit(1); }
-    try { unlinkSync(LOCK); } catch {}
-    take();
-  }
-  const release = () => { try { unlinkSync(LOCK); } catch {} };
-  process.on("exit", release);
-  process.on("SIGINT", () => { release(); process.exit(130); });
-  process.on("SIGTERM", () => { release(); process.exit(143); });
-})();
+if (!process.env.NW_REPORT_ONLY) acquireLock(LOCK, "nightshift");
 
 type State = { startedAt: number; cycles: number; logFile: string; done: string[]; endedAt?: number };
 const freshState = (): State => ({ startedAt: Date.now(), cycles: 0, logFile: `${RUNS}/nightshift-${new Date().toISOString().replace(/[:.]/g, "-")}.log`, done: [] });
@@ -71,6 +53,28 @@ function groupByFile(findings: any[]): Map<string, any[]> {
   const m = new Map<string, any[]>();
   for (const f of findings) { const k = String(f.file || ""); if (!k) continue; (m.get(k) ?? m.set(k, []).get(k)!).push(f); }
   return m;
+}
+
+// Forge one file with the Blacksmith, verify by rescan with the Maester, log the honest verdict.
+// Shared by the backlog pass and the watch re-forge loop. The caller owns resume-bookkeeping
+// (state.done / worked, the retry counter), then save()s and sleeps AFTER this returns, so the
+// file is marked done durably before the inter-file gap. This helper does forge + verify + log only.
+async function forgeOneFile(file: string, findings: any[], label: string, context: string): Promise<void> {
+  writeFileSync(CURRENT, JSON.stringify({ file, findings }, null, 2));
+  const rules = [...new Set(findings.map((f) => f.rule))].join(", ");
+  log(`${label}: ${file} (${findings.length} finding(s): ${rules}). Handing to Tirion...`);
+  try {
+    await app.runWorkflow(fixOneFile, `Fix ${file}`, fileContext(context));
+  } catch (e: any) {
+    log(`  workflow error on ${file} (continuing): ${e?.message ?? e}`);
+  }
+  let verdict = "unknown", fixed = 0, attempted = findings.length, gate = "?";
+  if (existsSync(NIGHTLOG)) {
+    const recs = readFileSync(NIGHTLOG, "utf8").split("\n").filter(Boolean).map((l) => JSON.parse(l));
+    const last = [...recs].reverse().find((r) => r.file === file);
+    if (last) { verdict = last.verdict; fixed = last.fixed; attempted = last.attempted; gate = last.gate; }
+  }
+  log(`  Maester: ${file} -> ${verdict} (${fixed}/${attempted} findings gone, gate=${gate}).`);
 }
 
 function severityWeight(s: string): number {
@@ -104,21 +108,7 @@ for (const file of files) {
   if (worked >= MAX_FILES) { log(`Reached NW_SHIFT_MAX_FILES=${MAX_FILES} for this pass.`); break; }
   const findings = byFile.get(file)!;
   state.cycles++;
-  writeFileSync(CURRENT, JSON.stringify({ file, findings }, null, 2));
-  log(`Forge: ${file} (${findings.length} finding(s): ${[...new Set(findings.map((f) => f.rule))].join(", ")}). Handing to Tirion...`);
-  try {
-    await app.runWorkflow(fixOneFile, `Fix ${file}`, fileContext(`nightshift-${file.replace(/[\/\\]/g, "_")}`));
-  } catch (e: any) {
-    log(`  workflow error on ${file} (continuing): ${e?.message ?? e}`);
-  }
-  // Read the Maester's verdict for this file from the journal.
-  let verdict = "unknown", fixed = 0, attempted = findings.length, gate = "?";
-  if (existsSync(NIGHTLOG)) {
-    const recs = readFileSync(NIGHTLOG, "utf8").split("\n").filter(Boolean).map((l) => JSON.parse(l));
-    const last = [...recs].reverse().find((r) => r.file === file);
-    if (last) { verdict = last.verdict; fixed = last.fixed; attempted = last.attempted; gate = last.gate; }
-  }
-  log(`  Maester: ${file} -> ${verdict} (${fixed}/${attempted} findings gone, gate=${gate}).`);
+  await forgeOneFile(file, findings, "Forge", `nightshift-${file.replace(/[\/\\]/g, "_")}`);
   state.done.push(file); worked++; save();
   await sleep(SHIFT_GAP_MS);
 }
@@ -153,20 +143,7 @@ if (!process.env.NW_SHIFT_NO_HOLD) {
       if (deadline()) break;
       attempts[file] = (attempts[file] ?? 0) + 1;
       const findings = open.get(file)!;
-      writeFileSync(CURRENT, JSON.stringify({ file, findings }, null, 2));
-      log(`  Re-forge (attempt ${attempts[file]}/${MAX_RETRY}): ${file} (${findings.length} finding(s): ${[...new Set(findings.map((f) => f.rule))].join(", ")}). Handing to Tirion...`);
-      try {
-        await app.runWorkflow(fixOneFile, `Fix ${file}`, fileContext(`nightshift-${file.replace(/[\/\\]/g, "_")}-r${attempts[file]}`));
-      } catch (e: any) {
-        log(`  workflow error on ${file} (continuing): ${e?.message ?? e}`);
-      }
-      let verdict = "unknown", fixed = 0, attempted = findings.length, gate = "?";
-      if (existsSync(NIGHTLOG)) {
-        const recs = readFileSync(NIGHTLOG, "utf8").split("\n").filter(Boolean).map((l) => JSON.parse(l));
-        const last = [...recs].reverse().find((r) => r.file === file);
-        if (last) { verdict = last.verdict; fixed = last.fixed; attempted = last.attempted; gate = last.gate; }
-      }
-      log(`  Maester: ${file} -> ${verdict} (${fixed}/${attempted} findings gone, gate=${gate}).`);
+      await forgeOneFile(file, findings, `  Re-forge (attempt ${attempts[file]}/${MAX_RETRY})`, `nightshift-${file.replace(/[\/\\]/g, "_")}-r${attempts[file]}`);
       save();
       await sleep(SHIFT_GAP_MS);
     }

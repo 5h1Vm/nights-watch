@@ -48,7 +48,7 @@ for d in "${targets[@]:-}"; do
     continue
   fi
 
-  npx tsx src/crew/omega/nightshift.ts
+  npx --no-install tsx src/crew/omega/nightshift.ts
 
   ran_targets+=("$name")
 done

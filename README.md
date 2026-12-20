@@ -7,61 +7,66 @@
   <img src="https://img.shields.io/badge/built%20with-Tirion-E9573F" alt="Built with Tirion">
   <img src="https://img.shields.io/badge/runs%20on-Omega-7C4DFF" alt="Runs on Omega">
   <img src="https://img.shields.io/badge/models-NVIDIA%20NIM%20Nemotron-76B900" alt="NVIDIA NIM Nemotron">
-  <img src="https://img.shields.io/badge/pull--the--plug-resumable-2ea043" alt="Resumable">
+  <img src="https://img.shields.io/badge/pull%20the%20plug-resumable-2ea043" alt="Resumable">
   <img src="https://img.shields.io/badge/license-MIT-blue" alt="MIT License">
 </p>
 
 <p align="center">
-  <b>Point it at a repository before you sleep. Wake up to code that was broken, proven broken, mended, and proven mended &mdash; with the receipts.</b>
+  <b>Point it at a code repository before you sleep. In the morning the security bugs are found, fixed, and checked, with proof for each one.</b>
 </p>
+
+<p align="center"><sub><i>"Night gathers, and now my watch begins. It shall not end until the dawn."</i></sub></p>
 
 ---
 
-An autonomous crew that works the **night shift** so your developers don't. It reads a repo's **live SonarQube security findings**, has **Tirion** forge each fix, and **proves every fix with a clean rescan** before keeping it. It runs on **Omega's** durable runtime: pull the plug mid-fix and it resumes from the last proven step. The oath is short &mdash; **no finding taken on trust, no fix believed without proof.**
+The Night's Watch is a team of agents that works at night so your developers do not have to. It reads the live security findings from SonarQube. It uses Tirion to write a fix for each one. Then it runs a new SonarQube scan to prove the fix before it keeps it.
 
-Built for the **WeMakeDevs Night Shift** hackathon.
+It runs on Omega. Omega saves every step to disk. If the machine is killed in the middle of a run, the crew starts again from the last saved step.
 
-## What we did, and with which tool
+The rule is simple. It does not trust a finding. It does not keep a fix until a scan proves it.
 
-| Judging criterion | What the Night's Watch actually does |
+Built for the WeMakeDevs Night Shift hackathon.
+
+## What we did, and the tool we used
+
+| Judging point | What the Night's Watch does |
 |---|---|
-| **Tirion + SonarQube** | **Tirion** forges every fix; **SonarQube** both sets the to-do list and proves each fix gone. Findings visibly drop on a real, vulnerable codebase. |
-| **Omega** | Five durable agents hand work to each other; a pulled plug resumes with **zero repeated work**. |
-| **Tools together** | The crew *depends* on both &mdash; Tirion to mend, SonarQube to prove. Neither alone closes the loop. |
-| **Would a team leave it running?** | Honest **"no proof, no claim"** reporting, and the Maester **auto-reverts** any fix that would regress. |
-| **Demo** | Tirion building, the agents live on Omega, and a real pull-the-plug restart. |
+| **Tirion + SonarQube** | Tirion writes every fix. SonarQube finds the bugs and proves each fix is gone. The number of findings drops on a real app with real bugs. |
+| **Omega** | Five agents run as one workflow and pass work to each other. Kill it and start it again, and it never does the same work twice. |
+| **Both tools together** | The crew needs both. Tirion to fix, SonarQube to prove. One without the other does not close the loop. |
+| **Would a team leave it running?** | It reports the truth. If it cannot prove a fix, it says so. If a fix breaks the scan, it puts the file back. |
+| **Demo** | Tirion writing code, the agents running on Omega, and a real restart after a kill. |
 
 ## The crew on Omega
 
+> *I am the sword in the darkness. I am the watcher on the walls. I am the shield that guards the realms of men.*
+
 <p align="center">
-  <img src="docs/img/omega-crew-graph.jpg" alt="Omega Studio showing the night's-watch crew pipeline" width="88%">
-  <br><sub><i>The crew as a live Omega graph: Ranger &rarr; Maester &rarr; Blacksmith &rarr; Maester &rarr; Raven.</i></sub>
+  <img src="docs/img/omega-crew-graph.jpg" alt="Omega Studio showing the crew pipeline" width="88%">
+  <br><sub><i>The crew as a live Omega graph. Ranger, then Maester, then Blacksmith, then Maester, then Raven.</i></sub>
 </p>
 
-| | Of the Watch | What it does | Runs on |
+| | Agent | What it does | Tool |
 |---|---|---|---|
-| 👑 | **Lord Commander** | Dispatches the work, holds the clock, decides what ships | Omega |
-| 🏹 | **Ranger** | Scouts the live findings &mdash; vulnerabilities, bugs, hotspots | SonarQube |
-| 🔨 | **Blacksmith** | Forges the actual fix, one file at a time | **Tirion** |
-| ⚕️ | **Maester** | Proves the fix by rescan &mdash; or reverts it on the spot | SonarQube |
-| 🐦‍⬛ | **Raven** | Writes the honest morning report from the evidence alone | &mdash; |
+| 👑 | **Lord Commander** | Hands out the work, keeps the time, decides what to keep | Omega |
+| 🏹 | **Ranger** | Reads the live findings: vulnerabilities, bugs, hotspots | SonarQube |
+| 🔨 | **Blacksmith** | Writes the fix, one file at a time | **Tirion** |
+| ⚕️ | **Maester** | Scans again to prove the fix. If it fails, it puts the file back | SonarQube |
+| 🐦‍⬛ | **Raven** | Writes the morning report from the proof, nothing else | |
 
-## How a night passes
+## How one night works
 
 ```mermaid
 flowchart LR
-  IN([Your repo]):::io --> RG
-  RG["🏹 Ranger<br/>pull live findings"]:::scout --> BS
-  BS["🔨 Blacksmith · Tirion<br/>forge one fix, one file"]:::forge --> MA
-  MA{"⚕️ Maester<br/>rescan: finding gone,<br/>nothing new?"}:::prove
-  MA -->|proven| KEEP["✅ keep the fix"]:::ok
-  MA -->|regressed| REV["↩️ revert the file"]:::bad
-  KEEP --> MORE{more findings?}:::gate
-  REV --> MORE
-  MORE -->|yes| BS
-  MORE -->|backlog clear| RV["🐦‍⬛ Raven<br/>honest morning report"]:::report
+  LC["👑 Lord<br/>Commander"]:::cmd --> RG
+  IN([Repo]):::io --> RG["🏹 Ranger<br/>read findings"]:::scout
+  RG --> BS["🔨 Blacksmith<br/>Tirion writes fix"]:::forge
+  BS --> MA{"⚕️ Maester<br/>scan proves it?"}:::prove
+  MA -->|yes| OK["✅ keep"]:::ok
+  MA -->|no| REV["↩️ revert"]:::bad
+  OK --> RV["🐦‍⬛ Raven<br/>honest report"]:::report
+  REV --> RV
   RV --> OUT([🌅 Dawn]):::io
-  LC["👑 Lord Commander<br/>holds the watch"]:::cmd -.->|orders| RG
 
   classDef io fill:#0d1420,stroke:#5b8ea3,color:#dff2f7;
   classDef scout fill:#13233a,stroke:#4f7fb5,color:#cfe3ff;
@@ -71,34 +76,45 @@ flowchart LR
   classDef cmd fill:#2a240f,stroke:#d9b44a,color:#f6e9bf;
   classDef ok fill:#0f2a1a,stroke:#3f9d5f,color:#cdeecd;
   classDef bad fill:#2a1414,stroke:#b5504f,color:#ffd9d9;
-  classDef gate fill:#1a2030,stroke:#6a7a95,color:#dde4f0;
 ```
 
-1. The **Ranger** pulls tonight's live findings from **SonarQube** &mdash; whatever the scanner reports, never a hardcoded list.
-2. The **Blacksmith** &mdash; **Tirion** &mdash; forges the fix, touching exactly one file.
-3. The **Maester** rescans: the finding must be **gone** with **no new finding** anywhere, or the file is **reverted** on the spot.
-4. The **Raven** writes the verdict down, from the evidence alone, and the Watch moves on.
+Steps 2 and 3 run once per finding, worst first:
 
-A finding the crew cannot settle is reported honestly as unproven. **A false all-clear is worse than an open question.**
+1. **Ranger** reads the live findings from SonarQube. It uses what the scan reports, not a fixed list.
+2. **Blacksmith** (Tirion) writes the fix. It changes one file.
+3. **Maester** runs a new scan. The finding must be gone, and no new finding may appear. If not, it puts the file back.
+4. **Raven** writes the result from the proof. Then the crew moves to the next finding.
 
-## Watch the agents work &mdash; live on Omega
+If the crew cannot prove a finding is fixed, it reports it as not fixed. A false "all clear" is worse than an open bug.
+
+## Watch the agents work on Omega
 
 <p align="center">
-  <img src="docs/img/omega-agents-live.jpg" alt="Omega Studio showing each agent's step, timing and result during a live run" width="88%">
-  <br><sub><i>A live run: each agent's step, timing and result &mdash; Ranger <code>ranger_pull · ok</code>, Maester <code>proved</code>, Blacksmith <code>forged</code>, as the crew hands work down the line.</i></sub>
+  <img src="docs/img/omega-agents-live.jpg" alt="Omega Studio showing each agent's step and result during a run" width="88%">
+  <br><sub><i>A live run. Each agent's step, time, and result. Ranger <code>ranger_pull · ok</code>, Maester <code>proved</code>, Blacksmith <code>forged</code>, as the work passes down the line.</i></sub>
 </p>
 
-## It does not quit before dawn
+## It keeps going after a restart
 
-Every step is written to disk the moment it finishes. Pull the plug at three in the morning, let the power die, let the machine fall over &mdash; on wake it carries on from exactly where it stood, skipping work already done, right down to the costly forging. We **killed a full run mid-forge on purpose**: it woke on a fresh process and finished the night, and the completed steps ran **exactly once** &mdash; never redone. In one real overnight shift the machine even **slept ~10.7 hours** mid-run; the crew paused and resumed cleanly.
+> *Struck down at three in the morning, and now its watch begins again.*
 
-## Fix the worst first &mdash; the decision matrix
+Every step is saved to disk as soon as it finishes. If the power dies or the machine crashes at 3 a.m., the run continues from the last saved step when it starts again. It skips the work already done, including the slow fix step.
 
-The crew mends by **risk**, so if the night runs short the most dangerous holes close first. Each finding scores `severity × type` (a Blocker vulnerability outranks a minor code smell), summed per file, worked highest-first. Security leads; **code smells are the final clean-sweep pass**, so SonarQube ends spotless, not merely secure. This prioritization logic was **forged by Tirion** too &mdash; the crew's own brain is built with the same tool it fixes code with.
+We tested this. We killed a full run on purpose, in the middle of a fix. It started again on a new process, finished the night, and ran each finished step only once. In one real overnight run the machine went to sleep in the middle. The crew paused, then continued when the machine woke up.
+
+## Fix the worst bug first
+
+The crew fixes by risk. If the night is short, the most dangerous bugs are fixed first.
+
+Each finding gets a score from its severity and its type. A blocker vulnerability scores higher than a small code smell. The crew adds up the score per file and works on the highest file first. Security comes first. Code smells are cleaned last, so the final scan is fully clean, not only secure.
+
+Tirion wrote this scoring code too. The crew's own logic is built with the same tool it uses to fix other code.
 
 ## Proof, not promises
 
-**Deep proof.** The Watch found an `eval()` of raw user input in a contributions handler &mdash; a straight road to running commands on the server. The Maester proved the exploit **live** in a disposable, network-cut sandbox (`pocReproduced = true`), Tirion rewrote it to safe integer parsing, and the same attack came back **dead**:
+> *No finding taken on trust. No fix believed without proof.*
+
+**Deep proof.** The crew found an `eval()` call on raw user input in a contributions handler. This lets an attacker run commands on the server. The Maester ran the attack in a sandbox with no network, so it was safe to test. Tirion changed the code to parse integers instead. The same attack then failed:
 
 ```diff
 - const preTax   = eval(req.body.preTax);
@@ -109,28 +125,30 @@ The crew mends by **risk**, so if the night runs short the most dangerous holes 
 + const roth     = parseInt(req.body.roth, 10);
 ```
 
-**Scale proof.** On a **fully blind** run &mdash; the crew got no finding list, no filenames, no hints; it discovered everything itself through SonarQube &mdash; against the genuine **OWASP NodeGoat**:
+**Scale proof.** The crew runs blind. It gets no list of findings, no file names, and no hints. It finds everything itself through SonarQube. On real apps with real bugs, every fix below was confirmed by a new scan, not claimed on trust:
 
-| Target | Security findings | Proven mended (by rescan) | Honestly left open |
+| Run | Target | Findings | Fixed and proven |
 |---|---|---|---|
-| OWASP NodeGoat | **39 → 10** | **29 (74%)** | the hard classes (committed key, Docker, SSRF) |
+| **Blind run (latest)** | OWASP NodeGoat | 39 → 10 | 29 (74%) |
+| **Overnight campaign** | NodeGoat and DVNA | 59 → 19 | 40 (68%) |
+| **Endurance** | continuous watch | | 7.06 hours, no crash |
 
-Zero crashes, fully autonomous. Every "mended" was confirmed by a fresh SonarQube rescan; the findings the crew could not prove, it refused to claim.
+The findings left open are the hard ones: a committed key, Docker setup, SSRF. The crew does not call these fixed when it cannot prove them.
 
 ## Run it
 
-Needs **Node 22.18+**, **Docker**, a **SonarQube Cloud** token and an **NVIDIA NIM** key in a local `.env` (copy `.env.example`).
+You need **Node 22.18+**, **Docker**, a **SonarQube Cloud** token, and an **NVIDIA NIM** key in a local `.env` file. Copy `.env.example` to start.
 
 ```bash
-npx tsx src/crew/omega/nightshift.ts   # leave it on watch: fix the backlog, prove each fix, write the report
-npx tsx src/crew/omega/resume.ts       # pulled the plug? carry on from the last saved step
-npm run studio                         # watch the crew live in Omega Studio
+npx --no-install tsx src/crew/omega/nightshift.ts   # start the watch: fix the list, prove each fix, write the report
+npx --no-install tsx src/crew/omega/resume.ts       # after a kill: continue from the last saved step
+npm run studio                                       # watch the crew live in Omega Studio
 ```
 
 ## Built with
 
-**Tirion** (Sonar's coding agent) is the main build tool &mdash; it forges every fix *and* built the crew's durable core and prioritization. The agents run on **Omega** (Future AGI). Models run on **NVIDIA NIM** (Nemotron). Findings and the quality gate come from **SonarQube Cloud**. **Docker** holds the sealed sandbox and the scanner. By **Shivam**; Claude assisted with orchestration and review.
+**Tirion** (Sonar's coding agent) is the main build tool. It writes every fix. It also built the crew's save-and-resume core and the scoring logic. The agents run on **Omega** (Future AGI). The models run on **NVIDIA NIM** (Nemotron). The findings and the quality gate come from **SonarQube Cloud**. **Docker** runs the sandbox and the scanner. Built by **Shivam**. Claude helped with wiring and review.
 
 ---
 
-<p align="center"><i>No finding taken on trust. No fix believed without proof. &mdash; And now my watch begins.</i></p>
+<p align="center"><i>No finding taken on trust. No fix believed without proof. And now my watch begins.</i></p>
