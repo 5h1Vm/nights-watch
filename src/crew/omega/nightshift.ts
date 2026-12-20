@@ -116,11 +116,51 @@ for (const file of files) {
 writeNightReport();
 log(`Backlog pass complete: worked ${worked} file(s) this pass. Holding the watch until dawn.`);
 
-// Hold the watch (heartbeats) until the 6h is up (NW_SHIFT_NO_HOLD skips this, for tests).
+// Hold the watch until the shift is up (NW_SHIFT_NO_HOLD skips this, for tests).
+// This is REAL work, not idle heartbeats: each cycle rescans the Wall and re-forges
+// any finding still open, capped per file so the crew does not hammer a finding it
+// genuinely cannot prove. Every attempt and its honest verdict is logged.
 if (!process.env.NW_SHIFT_NO_HOLD) {
-  while (Date.now() - state.startedAt < HOURS * 3_600_000) {
+  const attempts: Record<string, number> = {};
+  const MAX_RETRY = Number(process.env.NW_WATCH_MAX_RETRY ?? "6");
+  const deadline = () => Date.now() - state.startedAt >= HOURS * 3_600_000;
+  while (!deadline()) {
     state.cycles++;
-    log(`heartbeat: watch alive; backlog cleared, standing guard (findings=${readFindings().length}).`);
+    // Rescan: pull the current open findings fresh from SonarCloud.
+    const ok = await run("/bin/bash", ["src/crew/ranger.sh"], { timeout: 120000, maxBuffer: 16 * 1024 * 1024 }).then(() => true, () => false);
+    if (ok) bump("ranger_pulls");
+    else log("Watch: Ranger could not reach SonarCloud this cycle; standing on last known findings.");
+    const open = groupByFile(readFindings());
+    const todo = [...open.keys()].filter((f) => (attempts[f] ?? 0) < MAX_RETRY);
+    if (todo.length === 0) {
+      log(`heartbeat: watch alive; ${open.size} finding-file(s) remain, all at the retry cap (${MAX_RETRY}). Standing guard.`);
+      save();
+      await sleep(HEARTBEAT_MS);
+      continue;
+    }
+    log(`Watch pass: ${open.size} file(s) still open; re-forging ${todo.length} under retry cap ${MAX_RETRY}.`);
+    for (const file of todo) {
+      if (deadline()) break;
+      attempts[file] = (attempts[file] ?? 0) + 1;
+      const findings = open.get(file)!;
+      writeFileSync(CURRENT, JSON.stringify({ file, findings }, null, 2));
+      log(`  Re-forge (attempt ${attempts[file]}/${MAX_RETRY}): ${file} (${findings.length} finding(s): ${[...new Set(findings.map((f) => f.rule))].join(", ")}). Handing to Tirion...`);
+      try {
+        await app.runWorkflow(fixOneFile, `Fix ${file}`, fileContext(`nightshift-${file.replace(/[\/\\]/g, "_")}-r${attempts[file]}`));
+      } catch (e: any) {
+        log(`  workflow error on ${file} (continuing): ${e?.message ?? e}`);
+      }
+      let verdict = "unknown", fixed = 0, attempted = findings.length, gate = "?";
+      if (existsSync(NIGHTLOG)) {
+        const recs = readFileSync(NIGHTLOG, "utf8").split("\n").filter(Boolean).map((l) => JSON.parse(l));
+        const last = [...recs].reverse().find((r) => r.file === file);
+        if (last) { verdict = last.verdict; fixed = last.fixed; attempted = last.attempted; gate = last.gate; }
+      }
+      log(`  Maester: ${file} -> ${verdict} (${fixed}/${attempted} findings gone, gate=${gate}).`);
+      save();
+      await sleep(SHIFT_GAP_MS);
+    }
+    writeNightReport();
     save();
     await sleep(HEARTBEAT_MS);
   }
