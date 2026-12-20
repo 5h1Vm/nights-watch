@@ -24,7 +24,7 @@ for h in d.get("hotspots",[]):
     print(json.dumps({"id":h["key"],"kind":"hotspot","rule":h.get("ruleKey"),"severity":h.get("vulnerabilityProbability"),"type":"SECURITY_HOTSPOT","file":h.get("component","").split(":")[-1],"line":h.get("line"),"message":h.get("message")}))'
 valid_json() { python3 -I -c 'import json,sys;json.load(sys.stdin)' >/dev/null 2>&1; }
 for attempt in 1 2 3 4 5 6; do
-  iss="$("${CURL[@]}" "$api/issues/search?componentKeys=$PKEY&organization=$ORG&types=VULNERABILITY,BUG&statuses=OPEN,CONFIRMED,REOPENED&ps=200")"
+  iss="$("${CURL[@]}" "$api/issues/search?componentKeys=$PKEY&organization=$ORG&types=VULNERABILITY,BUG,CODE_SMELL&statuses=OPEN,CONFIRMED,REOPENED&ps=200")"
   hot="$("${CURL[@]}" "$api/hotspots/search?projectKey=$PKEY&ps=200")"
   if ! printf '%s' "$iss" | valid_json || ! printf '%s' "$hot" | valid_json; then
     echo "ranger: SonarCloud fetch failed or returned invalid JSON (attempt $attempt)" >&2

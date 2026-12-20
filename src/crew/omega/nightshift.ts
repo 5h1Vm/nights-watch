@@ -73,6 +73,16 @@ function groupByFile(findings: any[]): Map<string, any[]> {
   return m;
 }
 
+function severityWeight(s: string): number {
+  switch (s) { case "BLOCKER": return 5; case "CRITICAL": return 4; case "MAJOR": return 3; case "MINOR": return 2; case "INFO": return 1; default: return 1; }
+}
+function typeWeight(t: string): number {
+  switch (t) { case "VULNERABILITY": return 3; case "SECURITY_HOTSPOT": return 3; case "BUG": return 2; case "CODE_SMELL": return 1; default: return 1; }
+}
+function fileScore(findings: any[]): number {
+  return findings.reduce((sum, f) => sum + severityWeight(String(f.severity ?? "")) * typeWeight(String(f.type ?? "")), 0);
+}
+
 save();
 log(resumed
   ? `RESUME: night shift resumed. Same clock, started ${new Date(state.startedAt).toISOString()}. ${state.done.length} files already done.`
@@ -84,7 +94,7 @@ const rangerOk = await run("/bin/bash", ["src/crew/ranger.sh"], { timeout: 12000
 if (!rangerOk) log("Ranger could not reach SonarCloud: standing on the last known findings and NOT declaring all-clear.");
 else bump("ranger_pulls");
 const byFile = groupByFile(readFindings());
-const files = [...byFile.keys()].filter((f) => !state.done.includes(f));
+const files = [...byFile.keys()].filter((f) => !state.done.includes(f)).sort((a, b) => fileScore(byFile.get(b)!) - fileScore(byFile.get(a)!) );
 log(`Backlog: ${byFile.size} files with findings, ${files.length} not yet worked (${readFindings().length} findings total).`);
 
 let worked = 0;
@@ -131,7 +141,7 @@ if (!process.env.NW_SHIFT_NO_HOLD) {
     if (ok) bump("ranger_pulls");
     else log("Watch: Ranger could not reach SonarCloud this cycle; standing on last known findings.");
     const open = groupByFile(readFindings());
-    const todo = [...open.keys()].filter((f) => (attempts[f] ?? 0) < MAX_RETRY);
+    const todo = [...open.keys()].filter((f) => (attempts[f] ?? 0) < MAX_RETRY).sort((a, b) => fileScore(open.get(b)!) - fileScore(open.get(a)!) );
     if (todo.length === 0) {
       log(`heartbeat: watch alive; ${open.size} finding-file(s) remain, all at the retry cap (${MAX_RETRY}). Standing guard.`);
       save();
