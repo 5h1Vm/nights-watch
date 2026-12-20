@@ -35,14 +35,19 @@ Built for the **WeMakeDevs Night Shift** hackathon. Built with **Tirion**, the c
 </p>
 
 ```mermaid
-flowchart TD
+flowchart LR
   IN([Your repo]):::io --> RG
-  RG["Ranger&#58; pull live SonarQube security findings"]:::scout --> BS
-  BS["Blacksmith / Tirion&#58; forge the fix, one file at a time"]:::forge --> MA
-  MA["Maester&#58; prove the mend &mdash; rescan must show the finding gone, no new finding, or REVERT"]:::prove --> RV
-  RV["Raven&#58; write the honest morning report"]:::report --> OUT([Dawn]):::io
-  LC["Lord Commander&#58; holds the night, decides what ships"]:::cmd
-  LC -. orders .-> RG
+  RG["🏹 Ranger<br/>pull live findings"]:::scout --> BS
+  BS["🔨 Blacksmith · Tirion<br/>forge one fix, one file"]:::forge --> MA
+  MA{"⚕️ Maester<br/>rescan: finding gone,<br/>nothing new?"}:::prove
+  MA -->|proven| KEEP["✅ keep the fix"]:::ok
+  MA -->|regressed| REV["↩️ revert the file"]:::bad
+  KEEP --> MORE{more findings?}:::gate
+  REV --> MORE
+  MORE -->|yes| BS
+  MORE -->|backlog clear| RV["🐦‍⬛ Raven<br/>honest morning report"]:::report
+  RV --> OUT([🌅 Dawn]):::io
+  LC["👑 Lord Commander<br/>holds the watch"]:::cmd -.->|orders| RG
 
   classDef io fill:#0d1420,stroke:#5b8ea3,color:#dff2f7;
   classDef scout fill:#13233a,stroke:#4f7fb5,color:#cfe3ff;
@@ -50,6 +55,9 @@ flowchart TD
   classDef forge fill:#2a1a12,stroke:#e9573f,color:#ffd9c9;
   classDef report fill:#241a2e,stroke:#7c4dff,color:#e5d9ff;
   classDef cmd fill:#2a240f,stroke:#d9b44a,color:#f6e9bf;
+  classDef ok fill:#0f2a1a,stroke:#3f9d5f,color:#cdeecd;
+  classDef bad fill:#2a1414,stroke:#b5504f,color:#ffd9d9;
+  classDef gate fill:#1a2030,stroke:#6a7a95,color:#dde4f0;
 ```
 
 1. The **Ranger** pulls the live security findings from SonarQube Cloud for the repo you set the Watch to guard &mdash; vulnerabilities, bugs, and security hotspots. Not a hardcoded list; whatever the scanner reports tonight.
