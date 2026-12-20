@@ -3,7 +3,7 @@
 </p>
 
 <p align="center">
-  <a href="https://sonarcloud.io/summary/new_code?id=5h1vm_nights-watch"><img src="https://sonarcloud.io/api/project_badges/measure?project=5h1vm_nights-watch&metric=alert_status" alt="SonarQube Quality Gate"></a>
+  <a href="https://sonarcloud.io/summary/new_code?id=5h1Vm_nights-watch"><img src="https://sonarcloud.io/api/project_badges/measure?project=5h1Vm_nights-watch&metric=alert_status" alt="SonarQube Quality Gate"></a>
   <img src="https://img.shields.io/badge/built%20with-Tirion-E9573F" alt="Built with Tirion">
   <img src="https://img.shields.io/badge/runs%20on-Omega-7C4DFF" alt="Runs on Omega">
   <img src="https://img.shields.io/badge/models-NVIDIA%20NIM%20Nemotron-76B900" alt="NVIDIA NIM Nemotron">
@@ -134,6 +134,8 @@ Tirion wrote this scoring code too. The crew's own logic is built with the same 
 | **Endurance** | continuous watch | | 7.06 hours, no crash |
 
 The findings left open are the hard ones: a committed key, Docker setup, SSRF. The crew does not call these fixed when it cannot prove them.
+
+**Proof on our own code.** We also pointed the crew at this repository. SonarQube flagged a security finding and code duplication here. Tirion fixed both, and the gate now passes. The full before and after is in [reports/self-audit.md](reports/self-audit.md).
 
 ## Run it
 
