@@ -12,7 +12,7 @@
 </p>
 
 <p align="center">
-  <b>An autonomous overnight security-fix crew. It fixes what it can, proves what it fixes, and reports the rest open.</b>
+  <b>An autonomous overnight security-fix crew. It fixes what it can, proves what it fixes.</b>
 </p>
 
 <p align="center"><sub><i>"Night gathers, and now my watch begins. It shall not end until my death."</i></sub></p>
@@ -39,7 +39,7 @@ Built for the WeMakeDevs Night Shift hackathon.
 
 ## The crew on Omega
 
-> *I am the sword in the darkness. I am the watcher on the walls. I am the fire that burns against the cold, the light that brings the dawn, the horn that wakes the sleepers, the shield that guards the realms of men.*
+> *I am the sword in the darkness. I am the watcher on the walls.*
 
 <p align="center">
   <img src="docs/img/omega-crew-graph.jpg" alt="Omega Studio showing the crew pipeline" width="88%">
