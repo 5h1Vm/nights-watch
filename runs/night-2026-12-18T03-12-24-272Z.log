@@ -1,0 +1,54 @@
+2026-12-18T03:12:24.272Z [cycle 0 | +0.000h] START: the watch begins. Target 6h, heartbeat every 300s.
+2026-12-18T03:12:24.273Z [cycle 0 | +0.000h] Initial patrol: running the full prove->fix->reprove loop on Omega...
+2026-12-18T03:14:12.409Z [cycle 0 | +0.030h] Initial patrol complete: the loop ran on Omega (see .omega/crew for evidence + report).
+2026-12-18T03:14:13.379Z [cycle 1 | +0.030h] heartbeat: watch alive; scouted the Wall (findings=14).
+2026-12-18T03:19:38.459Z [cycle 2 | +0.121h] heartbeat: watch alive; scouted the Wall (findings=14).
+2026-12-18T03:25:03.749Z [cycle 3 | +0.211h] heartbeat: watch alive; scouted the Wall (findings=14).
+2026-12-18T03:30:32.064Z [cycle 4 | +0.302h] heartbeat: watch alive; scouted the Wall (findings=14).
+2026-12-18T03:35:57.281Z [cycle 5 | +0.393h] heartbeat: watch alive; scouted the Wall (findings=14).
+2026-12-18T03:41:22.498Z [cycle 6 | +0.483h] heartbeat: watch alive; scouted the Wall (findings=14).
+2026-12-18T03:46:50.841Z [cycle 7 | +0.574h] heartbeat: watch alive; scouted the Wall (findings=14).
+2026-12-18T03:52:16.552Z [cycle 8 | +0.665h] heartbeat: watch alive; scouted the Wall (findings=14).
+2026-12-18T03:57:40.467Z [cycle 9 | +0.754h] heartbeat: watch alive; scouted the Wall (findings=14).
+2026-12-18T04:03:08.634Z [cycle 10 | +0.846h] heartbeat: watch alive; scouted the Wall (findings=14).
+2026-12-18T04:08:35.392Z [cycle 11 | +0.936h] heartbeat: watch alive; scouted the Wall (findings=14).
+2026-12-18T04:14:00.799Z [cycle 12 | +1.027h] heartbeat: watch alive; scouted the Wall (findings=14).
+2026-12-18T04:19:26.717Z [cycle 13 | +1.117h] heartbeat: watch alive; scouted the Wall (findings=14).
+2026-12-18T04:24:52.595Z [cycle 14 | +1.208h] heartbeat: watch alive; scouted the Wall (findings=14).
+2026-12-18T04:30:18.184Z [cycle 15 | +1.298h] heartbeat: watch alive; scouted the Wall (findings=14).
+2026-12-18T04:35:46.877Z [cycle 16 | +1.390h] heartbeat: watch alive; scouted the Wall (findings=14).
+2026-12-18T04:41:12.378Z [cycle 17 | +1.480h] heartbeat: watch alive; scouted the Wall (findings=14).
+2026-12-18T04:46:37.064Z [cycle 18 | +1.570h] heartbeat: watch alive; scouted the Wall (findings=14).
+2026-12-18T04:52:04.313Z [cycle 19 | +1.661h] heartbeat: watch alive; scouted the Wall (findings=14).
+2026-12-18T04:57:29.238Z [cycle 20 | +1.751h] heartbeat: watch alive; scouted the Wall (findings=14).
+2026-12-18T05:02:53.473Z [cycle 21 | +1.841h] heartbeat: watch alive; scouted the Wall (findings=14).
+2026-12-18T05:08:16.785Z [cycle 22 | +1.931h] heartbeat: watch alive; scouted the Wall (findings=14).
+2026-12-18T05:13:43.902Z [cycle 23 | +2.022h] heartbeat: watch alive; scouted the Wall (findings=14).
+2026-12-18T05:19:08.563Z [cycle 24 | +2.112h] heartbeat: watch alive; scouted the Wall (findings=14).
+2026-12-18T05:24:34.506Z [cycle 25 | +2.203h] heartbeat: watch alive; scouted the Wall (findings=14).
+2026-12-18T05:30:02.878Z [cycle 26 | +2.294h] heartbeat: watch alive; scouted the Wall (findings=14).
+2026-12-18T05:35:28.284Z [cycle 27 | +2.384h] heartbeat: watch alive; scouted the Wall (findings=14).
+2026-12-18T05:40:53.661Z [cycle 28 | +2.475h] heartbeat: watch alive; scouted the Wall (findings=14).
+2026-12-18T05:46:21.487Z [cycle 29 | +2.566h] heartbeat: watch alive; scouted the Wall (findings=14).
+2026-12-18T05:51:46.926Z [cycle 30 | +2.656h] heartbeat: watch alive; scouted the Wall (findings=14).
+2026-12-18T05:57:11.719Z [cycle 31 | +2.747h] heartbeat: watch alive; scouted the Wall (findings=14).
+2026-12-18T06:02:39.612Z [cycle 32 | +2.838h] heartbeat: watch alive; scouted the Wall (findings=14).
+2026-12-18T06:08:05.498Z [cycle 33 | +2.928h] heartbeat: watch alive; scouted the Wall (findings=14).
+2026-12-18T06:13:30.847Z [cycle 34 | +3.018h] heartbeat: watch alive; scouted the Wall (findings=14).
+2026-12-18T06:19:00.102Z [cycle 35 | +3.110h] heartbeat: watch alive; scouted the Wall (findings=14).
+2026-12-18T06:24:25.399Z [cycle 36 | +3.200h] heartbeat: watch alive; scouted the Wall (findings=14).
+2026-12-18T06:29:51.396Z [cycle 37 | +3.291h] heartbeat: watch alive; scouted the Wall (findings=14).
+2026-12-18T06:35:20.075Z [cycle 38 | +3.382h] heartbeat: watch alive; scouted the Wall (findings=14).
+2026-12-18T06:40:46.353Z [cycle 39 | +3.473h] heartbeat: watch alive; scouted the Wall (findings=14).
+2026-12-18T06:46:11.711Z [cycle 40 | +3.563h] heartbeat: watch alive; scouted the Wall (findings=14).
+2026-12-18T06:51:39.633Z [cycle 41 | +3.654h] heartbeat: watch alive; scouted the Wall (findings=14).
+2026-12-18T06:57:06.302Z [cycle 42 | +3.745h] heartbeat: watch alive; scouted the Wall (findings=14).
+2026-12-18T07:02:32.097Z [cycle 43 | +3.836h] heartbeat: watch alive; scouted the Wall (findings=14).
+2026-12-18T07:08:00.034Z [cycle 44 | +3.927h] heartbeat: watch alive; scouted the Wall (findings=14).
+2026-12-18T07:13:26.435Z [cycle 45 | +4.017h] heartbeat: watch alive; scouted the Wall (findings=14).
+2026-12-18T07:18:52.624Z [cycle 46 | +4.108h] heartbeat: watch alive; scouted the Wall (findings=14).
+2026-12-18T07:23:37.481Z [cycle 46 | +4.187h] RESUME: the watch was interrupted and has resumed. Same clock, started 2026-12-18T03:12:24.272Z.
+2026-12-18T07:23:42.434Z [cycle 47 | +4.188h] heartbeat: watch alive; scouted the Wall (findings=14).
+2026-12-18T07:29:12.234Z [cycle 48 | +4.280h] heartbeat: watch alive; scouted the Wall (findings=14).
+2026-12-18T07:34:43.872Z [cycle 49 | +4.372h] heartbeat: watch alive; scouted the Wall (findings=14).
+2026-12-18T07:40:17.973Z [cycle 50 | +4.465h] heartbeat: watch alive; scouted the Wall (findings=14).

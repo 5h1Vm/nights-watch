@@ -14,7 +14,7 @@ let windowStart = Date.now();
 export interface ChatResult { text: string; keyName: string; model: string; fellBack: boolean; }
 export function ringInfo() { return { keys: ring.names(), size: ring.size() }; }
 
-export async function chat(agent: string, messages: any[], opts: { model?: string; maxTokens?: number; temperature?: number } = {}): Promise<ChatResult> {
+export async function chat(agent: string, messages: any[], opts: { model?: string; maxTokens?: number; temperature?: number; noThink?: boolean } = {}): Promise<ChatResult> {
   const now = Date.now();
   if (now - windowStart > 60000) { refusals = 0; windowStart = now; }
   let model = opts.model || PRIMARY;
@@ -28,11 +28,23 @@ export async function chat(agent: string, messages: any[], opts: { model?: strin
       res = await fetch(BASE + '/chat/completions', {
         method: 'POST',
         headers: { Authorization: 'Bearer ' + slot.key, 'Content-Type': 'application/json' },
-        body: JSON.stringify({ model, messages, max_tokens: maxTokens, temperature: opts.temperature ?? 0.2 }),
+        body: JSON.stringify({ model, messages, max_tokens: maxTokens, temperature: opts.temperature ?? 0.2, ...(opts.noThink ? { chat_template_kwargs: { thinking: false } } : {}) }),
       });
     } catch (e: any) { lastErr = 'network:' + e.message; continue; }
     if (res.status === 429) { ring.markRateLimited(slot); lastErr = '429 on ' + slot.name; continue; }
-    if (!res.ok) { lastErr = 'http ' + res.status + ':' + (await res.text()).slice(0, 160); if (res.status >= 400 && res.status < 500) break; continue; }
+    if (!res.ok) {
+      const body = (await res.text()).slice(0, 200);
+      lastErr = 'http ' + res.status + ':' + body;
+      // A degraded / retired / unavailable model deployment: fail over to the backup model
+      // (same endpoint and keys, just a different model id) instead of dying. This is what
+      // keeps an unattended overnight run alive when a hosted model goes degraded (NVIDIA NIM
+      // answers 400 "DEGRADED function cannot be invoked"), retired (410) or down (5xx).
+      const unavailable = res.status >= 500 || res.status === 404 || res.status === 410 ||
+        (res.status === 400 && /degraded|cannot be invoked|unavailable|not ready|no healthy/i.test(body));
+      if (unavailable && FALLBACK && model !== FALLBACK) { refusals++; model = FALLBACK; continue; }
+      if (res.status >= 400 && res.status < 500) break;
+      continue;
+    }
     const j: any = await res.json();
     const msg = j.choices?.[0]?.message ?? {};
     let text = String(msg.content ?? '').trim();

@@ -7,6 +7,7 @@ import { acquireLock } from "./lock.js";
 import { appendFileSync, mkdirSync, readFileSync, writeFileSync, renameSync, existsSync } from "node:fs";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
+import { chat } from "../llm/nim.js";
 
 const run = promisify(execFile);
 const HOURS = Number(process.env.NW_WATCH_HOURS ?? "6");
@@ -34,7 +35,7 @@ let state: State;
 let resumed = false;
 if (existsSync(STATE)) { try { state = JSON.parse(readFileSync(STATE, "utf8")); resumed = true; } catch { state = freshState(); } }
 else { state = freshState(); try { writeFileSync(LEDGER, "{}"); } catch {} }
-if (process.env.NW_REPORT_ONLY) { writeNightReport(); process.exit(0); }
+if (process.env.NW_REPORT_ONLY) { await writeNightReport(true); process.exit(0); }
 
 function save() { const tmp = STATE + ".tmp"; writeFileSync(tmp, JSON.stringify(state, null, 2)); renameSync(tmp, STATE); }
 function bump(key: string, n = 1) { let l: Record<string, number> = {}; try { l = JSON.parse(readFileSync(LEDGER, "utf8")); } catch {} l[key] = (l[key] || 0) + n; try { writeFileSync(LEDGER, JSON.stringify(l, null, 2)); } catch {} }
@@ -113,7 +114,7 @@ for (const file of files) {
   await sleep(SHIFT_GAP_MS);
 }
 
-writeNightReport();
+await writeNightReport(false);
 log(`Backlog pass complete: worked ${worked} file(s) this pass. Holding the watch until dawn.`);
 
 // Hold the watch until the shift is up (NW_SHIFT_NO_HOLD skips this, for tests).
@@ -147,18 +148,53 @@ if (!process.env.NW_SHIFT_NO_HOLD) {
       save();
       await sleep(SHIFT_GAP_MS);
     }
-    writeNightReport();
+    await writeNightReport(false);
     save();
     await sleep(HEARTBEAT_MS);
   }
 }
 state.endedAt = Date.now();
-writeNightReport();
+await writeNightReport(true);
 log(`DAWN: the night shift has ended after ${HOURS}h. ${state.done.length} files worked. The realm endures.`);
 save();
 
 // -------- honest morning report from the journal --------
-function writeNightReport() {
+
+// Read the run's own log back into memory: a chronological list of (hours-elapsed, message),
+// plus a per-file count of how many times the crew forged that file through the night.
+function parseLog(): { lines: { h: string; msg: string }[]; attempts: Map<string, number> } {
+  const attempts = new Map<string, number>();
+  const lines: { h: string; msg: string }[] = [];
+  if (!existsSync(state.logFile)) return { lines, attempts };
+  for (const raw of readFileSync(state.logFile, "utf8").split("\n")) {
+    const m = raw.match(/\+(\d+\.\d+)h\]\s(.*)$/);
+    if (!m) continue;
+    lines.push({ h: m[1], msg: m[2] });
+    const fm = m[2].match(/^\s*(?:Forge|Re-forge \(attempt \d+\/\d+\)): (\S+) \(/);
+    if (fm) attempts.set(fm[1], (attempts.get(fm[1]) ?? 0) + 1);
+  }
+  return { lines, attempts };
+}
+
+// One short, honest sentence on why an automated fix most likely could not clear a finding.
+// Model-written, but strictly bounded: ONE call, small budget, try/catch to a deterministic
+// fallback. Never loops. Skipped entirely when NW_REPORT_NO_LLM is set (zero-API dry run).
+async function reflectWhyOpen(file: string, rules: string[], attempts: number, verdict: string): Promise<string> {
+  const fallback = `No automated explanation available; left open after ${attempts} attempt(s).`;
+  if (process.env.NW_REPORT_NO_LLM) return fallback;
+  try {
+    const { text } = await chat("maester-reflect", [
+      { role: "system", content: "You are the Maester of the Night's Watch, a precise security engineer. In ONE short sentence under 30 words, plainly state the most likely reason an automated code fixer could not clear this SonarQube finding after the given number of attempts. Third person, no preamble, no apology." },
+      { role: "user", content: `File: ${file}. SonarQube rule(s): ${rules.join(", ") || "unknown"}. Automated fix attempts: ${attempts}. Verdict: ${verdict}. Why was it most likely not cleared by an automated code change?` },
+    ], { maxTokens: 200, temperature: 0.2, noThink: true });
+    const one = text.replace(/\s+/g, " ").trim();
+    return one || fallback;
+  } catch {
+    return fallback;
+  }
+}
+
+async function writeNightReport(final = false) {
   if (!process.env.NW_REPORT_ONLY) bump("reports");
   const recs = existsSync(NIGHTLOG) ? readFileSync(NIGHTLOG, "utf8").split("\n").filter(Boolean).map((l) => { try { return JSON.parse(l); } catch { return null; } }).filter(Boolean) : [];
   const byFileLast = new Map<string, any>();
@@ -171,23 +207,80 @@ function writeNightReport() {
   const notFixed = rows.filter((r) => r.verdict === "not-fixed").length;
   const reverted = rows.filter((r) => r.verdict === "reverted-regression").length;
   const elapsedH = (((state.endedAt ?? Date.now()) - state.startedAt) / 3_600_000).toFixed(2);
+  const { lines: logLines, attempts } = parseLog();
+
+  // Detect a pull-the-plug interruption: a RESUME line means the watch was killed and came back.
+  // Report the real continuous watch before the kill, the gap, and the dawn, instead of one
+  // wall-clock number that would quietly absorb the dead time.
+  const resumeIdx = logLines.findIndex((l) => /^RESUME:/.test(l.msg));
+  const wasInterrupted = resumeIdx > 0;
+  const interruptedAtH = wasInterrupted ? logLines.slice(0, resumeIdx).reduce((mx, l) => Math.max(mx, Number(l.h)), 0).toFixed(2) : "0";
+
+  const isSecret = (r: any) => String(r.file).endsWith("server.key") || (r.rules || []).some((x: string) => String(x).startsWith("secrets:"));
+  const ROTATION = "Needs a human. This is a committed private key, so the real fix is to revoke and rotate the key at its issuer, then purge it from git history (git filter-repo or BFG). Deleting the line alone would not revoke an already-exposed key, so the crew reports it open rather than fake a fix. Shell and git-history actions are outside the crew's sandbox by design.";
+  const needsHuman = rows.filter((r) => r.verdict !== "verified-fixed" && isSecret(r));
 
   let md = `# The Night's Watch, Morning Report\n\n`;
-  md += `*Dawn. The night shift held the Wall for ${elapsedH}h. Here is what was found and what was mended.*\n\n`;
-  md += `No fix is believed without proof: every "mended" below was confirmed by a SonarQube rescan showing the finding gone and NO new SonarQube finding introduced by the change. If the crew could not prove a fix, it says so.\n\n`;
-  md += `**Findings attempted:** ${totalAttempted} across ${rows.length} files. **Confirmed gone:** ${totalFixed}. **Files fully cleared:** ${verified}. **Partial:** ${partial}. **Could not fix:** ${notFixed}. **Reverted (would have regressed):** ${reverted}.\n\n`;
+  md += wasInterrupted
+    ? `*Dawn. The watch ran a continuous guard to +${interruptedAtH}h, when the plug was pulled and the process was killed mid-forge. It resumed on the same clock, picked up from its journal with no work lost, and reached dawn at +${elapsedH}h across ${state.cycles} cycles. Here is the whole night: what was found, what was mended, and what could not be proven and so was left open.*\n\n`
+    : `*Dawn. The night shift held the Wall for ${elapsedH}h across ${state.cycles} cycles. Here is the whole night: what was found, what was mended, and what could not be proven and so was left open.*\n\n`;
+  md += `No fix is believed without proof. Every "mended" below was confirmed by a SonarQube rescan showing the finding gone and NO new SonarQube finding introduced by the change. Where the crew could not prove a fix, it says so and leaves the finding open. Nothing is ever claimed on trust.\n\n`;
+
+  // --- Executive summary ---
+  md += `## Executive summary\n`;
+  md += wasInterrupted
+    ? `- **Watch duration:** continuous guard to +${interruptedAtH}h, then the plug was pulled; the crew resumed on the same clock and reached dawn at +${elapsedH}h, losing no work (every completed step was journaled and run exactly once).\n`
+    : `- **Watch duration:** ${elapsedH} hours over ${state.cycles} cycles.\n`;
+  md += `- **Findings:** ${totalAttempted} attempted across ${rows.length} files; **${totalFixed} confirmed gone** by rescan.\n`;
+  md += `- **Files:** ${verified} fully cleared, ${partial} partially cleared, ${notFixed} left open, ${reverted} reverted to avoid introducing a new finding.\n`;
+  if (needsHuman.length) md += `- **Needs a human:** ${needsHuman.length} finding(s) cannot be closed by a code change alone (see below).\n`;
+  md += `- **Proof standard:** a fix counts only when its SonarQube finding disappears on rescan and no new finding appears. Unproven fixes are reported open, never claimed.\n\n`;
+
+  // --- Timeline ---
+  md += `## The night, hour by hour\n`;
+  const milestones = logLines.filter((l) => /^\s*(START:|RESUME:|Backlog:|Backlog pass complete|Watch pass|Maester:|DAWN:)/.test(l.msg));
+  const heartbeats = logLines.filter((l) => /^\s*heartbeat:/.test(l.msg)).length;
+  if (milestones.length === 0) md += `_No timeline recorded for this run._\n\n`;
+  else {
+    for (const l of milestones) md += `- **+${l.h}h** ${l.msg.trim()}\n`;
+    if (heartbeats) md += `- _(plus ${heartbeats} standing-guard heartbeat check(s) while every remaining finding sat at the retry cap, so the crew stood watch without hammering a finding it could not prove)_\n`;
+    md += `\n`;
+  }
+
+  // --- Per-file ledger ---
+  md += `## File by file\n\n`;
   for (const r of rows) {
     const mark = r.verdict === "verified-fixed" ? "MENDED" : r.verdict === "partially-fixed" ? "PARTLY MENDED" : r.verdict === "reverted-regression" ? "REVERTED" : "LEFT OPEN";
     const proof =
       r.verdict === "verified-fixed" ? `${r.fixed}/${r.attempted} finding(s) gone after rescan, and no new finding introduced.`
       : r.verdict === "partially-fixed" ? `${r.fixed}/${r.attempted} finding(s) gone after rescan; the rest are still present. No new finding introduced.`
-      : r.verdict === "reverted-regression" ? `change REVERTED — it would have introduced a new finding, so the Maester rolled the file back to its original state. Nothing is claimed.`
-      : `the finding is still present after rescan — no fix proven, so nothing is claimed.`;
-    md += `## ${r.file}\n`;
+      : r.verdict === "reverted-regression" ? `change REVERTED - it would have introduced a new finding, so the Maester rolled the file back to its original state. Nothing is claimed.`
+      : `the finding is still present after rescan - no fix proven, so nothing is claimed.`;
+    const tries = attempts.get(r.file) ?? 1;
+    md += `### ${r.file}\n`;
     md += `- **Verdict:** ${mark} (${r.verdict}).\n`;
     md += `- **Findings:** ${r.fixed}/${r.attempted} confirmed gone after rescan. Rules: ${(r.rules || []).join(", ")}.\n`;
-    md += `- **SonarQube after fix:** ${proof} Project gate (coverage-bound on this test-less target): ${r.gate}.\n\n`;
+    md += `- **Fix attempts through the night:** ${tries}.\n`;
+    md += `- **SonarQube after fix:** ${proof} Project gate (coverage-bound on this test-less target): ${r.gate}.\n`;
+    if (r.verdict !== "verified-fixed") {
+      let why: string;
+      if (isSecret(r)) why = ROTATION;
+      else if (final) why = await reflectWhyOpen(r.file, r.rules || [], tries, r.verdict);
+      else why = `No automated explanation available; left open after ${tries} attempt(s).`;
+      md += `- **Why still open:** ${why}\n`;
+    }
+    md += `\n`;
   }
+
+  // --- Needs human intervention ---
+  if (needsHuman.length) {
+    md += `## Needs human intervention\n`;
+    md += `These findings cannot be closed by an automated code change. They are reported open, honestly, with the action a human must take.\n`;
+    for (const r of needsHuman) md += `- **${r.file}** (${(r.rules || []).join(", ")}): ${ROTATION}\n`;
+    md += `\n`;
+  }
+
+  // --- The Watch Ledger ---
   let led: Record<string, number> = {};
   try { led = JSON.parse(readFileSync(`${CREW}/ledger.json`, "utf8")); } catch {}
   const g = (k: string) => led[k] || 0;

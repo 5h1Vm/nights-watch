@@ -1,6 +1,6 @@
 # Self-audit: the crew on its own repository
 
-We pointed the Night's Watch at its own code. SonarQube Cloud scans this repo on every push. Before this fix, the quality gate was failing with two findings. Tirion fixed both. The gate now passes.
+The Night's Watch was run against its own code. SonarQube Cloud analyzes this repository on every push. Before this fix the quality gate was failing on two conditions. Tirion fixed both. The gate now passes.
 
 ## Before: gate failing
 
@@ -29,7 +29,7 @@ Duplication fix:
 
 This took two passes. In pass 1, Tirion proved the security fix, but its file-read tool kept failing, so it stopped before the duplication was done. In pass 2 it finished the duplication. A review then caught a save-order change that could re-run one file after a crash, and fixed it so the exactly-once restart guarantee still holds.
 
-We did not just trust the change:
+The change was not trusted on its own:
 
 - Type check passes.
 - The pull-the-plug test still passes (see [pull-the-plug.md](pull-the-plug.md)). The cleanup did not break the restart.

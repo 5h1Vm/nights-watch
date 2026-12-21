@@ -1,10 +1,10 @@
 # Pull-the-plug test
 
-This proves the crew does not lose work when the machine dies. We kill a running crew in the middle of a fix, start it again on a new process, and check that no finished step runs twice.
+This test verifies the crew loses no work when the host dies. The procedure: kill a running crew mid-fix, relaunch it on a new process, and confirm no completed step executes twice (exactly-once semantics).
 
 ## How it works
 
-Every step is saved to disk the moment it finishes (Omega durable checkpoints). On restart, the crew reads the last saved step and continues from there. The restart is a normal command, not a background service: you run the resume script and the crew picks up where it stopped.
+Omega persists a durable checkpoint to disk the moment a step finishes. On restart, the crew reloads the last checkpoint and continues from there. The restart is an explicit command, not a background service. Running the resume script continues the crew from the last checkpoint.
 
 ## The latest run
 
