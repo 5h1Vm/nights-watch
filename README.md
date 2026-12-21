@@ -12,7 +12,7 @@
 </p>
 
 <p align="center">
-  <b>Point it at a repository before the night shift. By morning every finding is triaged, every fix is verified by rescan, and anything the crew cannot prove fixed is reported open.</b>
+  <b>An autonomous overnight security-fix crew. It fixes what it can, proves what it fixes, and reports the rest open.</b>
 </p>
 
 <p align="center"><sub><i>"Night gathers, and now my watch begins. It shall not end until my death."</i></sub></p>
@@ -39,7 +39,7 @@ Built for the WeMakeDevs Night Shift hackathon.
 
 ## The crew on Omega
 
-> *I am the sword in the darkness. I am the watcher on the walls. I am the shield that guards the realms of men.*
+> *I am the sword in the darkness. I am the watcher on the walls. I am the fire that burns against the cold, the light that brings the dawn, the horn that wakes the sleepers, the shield that guards the realms of men.*
 
 <p align="center">
   <img src="docs/img/omega-crew-graph.jpg" alt="Omega Studio showing the crew pipeline" width="88%">
@@ -146,6 +146,8 @@ The findings left open are the genuinely hard ones: a committed private key, Doc
 
 ## Reports
 
+> *...the light that brings the dawn.*
+
 Every claim here is backed by a report.
 
 - [reports/results.md](reports/results.md): the runs and the deep proof.
@@ -169,4 +171,4 @@ npm run studio                                       # observe the crew live in 
 
 ---
 
-<p align="center"><i>And now my watch begins.</i></p>
+<p align="center"><i>I pledge my life and honor to the Night's Watch, for this night and all the nights to come.</i></p>
