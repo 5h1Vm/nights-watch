@@ -197,6 +197,7 @@ The final run left one finding open: a private key in the practice app. Only its
 Every claim here is backed by a report.
 
 - [reports/ravens-letter-2026-12-23.md](reports/ravens-letter-2026-12-23.md): the Raven's letter from the final run.
+- [runs/](runs/README.md): the log of the final run, short and in detail, and the log of the kill test.
 - [reports/results.md](reports/results.md): the runs and the deep proof.
 - [reports/self-audit.md](reports/self-audit.md): the crew fixing its own repository.
 - [reports/pull-the-plug.md](reports/pull-the-plug.md): the kill-and-resume test.

@@ -55,7 +55,7 @@ Each subsection below lists the numbers from the run's own log or report. The De
 
 ### Blind run, 18 December, OWASP NodeGoat
 
-- Log: `runs/nightshift-2026-12-18T19-06-06-730Z.log`. Report: `.omega/crew/run1/night-report.md`.
+- Log: `runs/older/nightshift-2026-12-18T19-06-06-730Z.log`. Report: `.omega/crew/run1/night-report.md`.
 - Watch length: 7.06 hours, 80 cycles. It ended with a clean DAWN line.
 - Scope of the log: 17 findings across 10 files. The crew attempted all of them.
 - Result: 16 findings confirmed gone by rescan. 9 files fully cleared. 1 file left open. 0 fixes reverted.
@@ -65,7 +65,7 @@ Each subsection below lists the numbers from the run's own log or report. The De
 
 ### Durability, 19 December, OWASP NodeGoat
 
-- Log: `runs/nightshift-2026-12-19T03-07-43-365Z.log`. Report: `.omega/crew/run2/night-report.md`.
+- Log: `runs/older/nightshift-2026-12-19T03-07-43-365Z.log`. Report: `.omega/crew/run2/night-report.md`.
 - Target: 6 hours. Elapsed: 11.065 hours. The crew held the watch past its target and ended with a clean DAWN line. No crash.
 - Scope: 17 findings across 10 files. Result: 16 confirmed gone, 9 files fully cleared, 1 file left open (`app/views/memos.html`).
 - One step took 10.7 hours. The log shows the `memos.html` fix starting at +0.198h and its verdict at +10.948h. The log does not record the cause. The other nine files took about 2 minutes each.
