@@ -6,7 +6,7 @@ cd "$(dirname "$0")/../.."
 T="$(realpath "${NW_TARGET:-targets/nodegoat}")"; DEPS="$PWD/.omega/deps/$(basename "$T")"; N="nw-app-$$"
 IMG=node:20-bookworm-slim
 command -v docker >/dev/null && docker info >/dev/null 2>&1 || { echo "Docker is not running"; exit 3; }
-if [ ! -d "$DEPS/node_modules" ]; then
+if [[ ! -d "$DEPS/node_modules" ]]; then
   mkdir -p "$DEPS"; cp "$T"/package*.json "$DEPS"/
   timeout 600 docker run --rm -v "$DEPS":/d -w /d -u "$(id -u):$(id -g)" -e HOME=/tmp "$IMG" npm ci --ignore-scripts >/dev/null 2>&1 || { rm -rf "$DEPS"; echo "The packages could not be installed"; exit 3; }
 fi
@@ -17,5 +17,5 @@ rm -rf "$T/coverage"
 timeout 300 docker run --rm --name "$N" --network "$N" -v "$T":/app -v "$DEPS/node_modules":/app/node_modules:ro -w /app \
   -u "$(id -u):$(id -g)" -e HOME=/tmp -e MONGODB_URI="mongodb://$N-db:27017/app" "$IMG" sh test/app/run.sh 2>&1 | grep -v '^npm'
 rc=${PIPESTATUS[0]}
-[ "$rc" -ne 0 ] && rc=1 # 3 is kept for "could not run at all"
+[[ "$rc" -ne 0 ]] && rc=1 # 3 is kept for "could not run at all"
 exit "$rc"

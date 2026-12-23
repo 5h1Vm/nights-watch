@@ -1,7 +1,7 @@
 # Live view of the crew. Read only: every value comes from the run's own files or SonarQube Cloud.
 # Each change is saved to a .jsonl recording, so the night can be replayed at any speed.
 from datetime import datetime
-import glob, hashlib, html, http.server, json, os, re, signal, subprocess, threading, time, urllib.request
+import glob, hashlib, html, http.server, json, os, re, signal, subprocess, threading, time, urllib.parse, urllib.request
 C, PORT = ".omega/crew", int(os.environ.get("NW_PORT") or 8790)
 HERE = os.path.dirname(os.path.abspath(__file__))
 state, sonar, starter, gate = {}, {}, None, threading.Lock()
@@ -29,7 +29,7 @@ def poll():
 def reports():
     out, seen = {}, set()
     for p in sorted(glob.glob(C + "/**/night-report.md", recursive=True), key=os.path.getmtime, reverse=True):
-        h = hashlib.md5(text(p).encode()).hexdigest()
+        h = hashlib.sha256(text(p).encode()).hexdigest()
         if h in seen or os.path.getsize(p) < 2000: continue
         seen.add(h)
         out[h[:8]] = [("DVNA" if "dvna" in p else "NodeGoat") + " night, " + time.strftime("%d %b %H:%M", time.localtime(os.path.getmtime(p))), p]
@@ -47,8 +47,8 @@ def render(md):
         if l[:3] in ("```", "~~~") and code in ("", l[:3]): code = "" if code else l[:3]; out.append("<pre>" if code else "</pre>"); continue
         if code: out.append(f"<span class={'a' if l[0] == '+' else 'd'}>{html.escape(l)}</span>" if code == "~~~" and l[:1] in ("+", "-") else html.escape(l)); continue
         h, t = re.match(r"(#+) (.*)", l), l.strip()
-        m = re.match(r"<details><summary><b>(.*?)</b>(.*)</summary>$", t)
-        if m: out.append(f"<details><summary><b>{html.escape(html.unescape(m[1]))}</b>{html.escape(html.unescape(m[2]))}</summary>")
+        if t.startswith("<details><summary><b>") and t.endswith("</summary>"):
+            name, _, rest = t[21:-10].partition("</b>"); out.append(f"<details><summary><b>{html.escape(html.unescape(name))}</b>{html.escape(html.unescape(rest))}</summary>")
         elif t == "</details>": out.append(t)
         elif t == "---": out.append("<hr>")
         elif h: out.append(f"<h{min(len(h[1]), 4)}>{inl(h[2])}</h{min(len(h[1]), 4)}>")
@@ -142,10 +142,9 @@ def stop():
     p = crew_pid()
     subprocess.run(["tmux", "kill-session", "-t", "=nw"], capture_output=True)
     for _ in range(20):
-        if not crew_pid(): return ""
+        if not crew_pid(): return
         time.sleep(0.3)
     if p: os.kill(p, signal.SIGTERM)
-    return ""
 def snap():
     logs = sorted(glob.glob("runs/nightshift-*.log"), key=os.path.getmtime)
     log = text(logs[-1]) if logs else ""
@@ -175,7 +174,7 @@ def snap():
     return {"letter": bool(post), "start": m[1] if m else "", "stage": stage, "file": f, "files": int(b[1]) if b else 0,
             "findings": [[x.get("line"), x.get("id"), str(x.get("message", ""))[:260]] for x in cur["findings"]],
             "log": lines[-60:] + said, "sess": dict(sess), "pos": dict(pos),
-            "end": ts(re.search(r"(\S+) \[[^\]]*\] DAWN:", log)[1]) if "DAWN:" in log else os.path.getmtime(logs[-1]) if logs and phase() == "stopped" else None, "dawn": "DAWN:" in log, "idle": "heartbeat:" in (log.splitlines() or [""])[-1],
+            "end": ts(next(l for l in log.splitlines() if "DAWN:" in l).split()[0]) if "DAWN:" in log else os.path.getmtime(logs[-1]) if logs and phase() == "stopped" else None, "dawn": "DAWN:" in log, "idle": "heartbeat:" in (log.splitlines() or [""])[-1],
             "beat": max([os.path.getmtime(p) for p in (*logs[-1:], C + "/tirion-live.log", ".runs/omega/exec.log") if os.path.exists(p)] or [0]), "diff": diff, "base": int(text(C + "/start-count") or 0) or None, "phase": phase(), "note": (text("runs/start.log").strip().splitlines() or [""])[-1] if starter and starter.poll() else "",
             "sent": json.loads((text(C + "/prompts.jsonl").strip().splitlines() or ["null"])[-1]), **sonar, "led": json.loads(text(C + "/ledger.json") or "{}"),
             "verdicts": [[v["file"], v["verdict"], v["fixed"], v["attempted"], v["ts"], v.get("remaining")] for v in ver]}
@@ -211,14 +210,15 @@ class H(http.server.BaseHTTPRequestHandler):
     def do_POST(self):
         # Only this page may give orders: another website cannot set these headers without permission.
         me = (f"127.0.0.1:{PORT}", f"localhost:{PORT}")
-        ok = self.headers.get("Host") in me and self.headers.get("Origin") in tuple("http://" + m for m in me) and self.headers.get("Content-Type") == "application/json"
+        o = urllib.parse.urlsplit(self.headers.get("Origin") or "")
+        ok = self.headers.get("Host") in me and o.scheme == "http" and o.netloc in me and self.headers.get("Content-Type") == "application/json"
         err = "Not allowed."
         if ok:
             try:
                 q = json.loads(self.rfile.read(min(int(self.headers.get("Content-Length", 0)), 20000)) or b"{}")
                 with gate: err = start(q) if self.path == "/start" else stop() if self.path == "/stop" else "Unknown."
             except Exception as e: err = f"That did not work: {e}"
-        self.send_response(400 if err else 200); self.send_header("Content-Type", "application/json"); self.end_headers(); self.wfile.write(json.dumps({"error": err}).encode())
+        self.send_response(400 if err else 200); self.send_header("Content-Type", "application/json"); self.end_headers(); self.wfile.write(json.dumps({"error": err or ""}).encode())
     def log_message(self, *a): pass
 old = text(rec()).splitlines()
 if old:  # viewer restarted during a run: keep the log and its times

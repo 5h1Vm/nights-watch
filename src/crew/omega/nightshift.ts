@@ -332,7 +332,7 @@ async function writeNightReport(final = false) {
   md += `- **Lord Commander** (orchestrator): dispatched ${rows.length} file(s); the watch is durable and resumable.\n`;
   md += `- **Ranger** (SonarCloud scout): ${g("ranger_pulls")} findings pull(s).\n`;
   md += `- **Blacksmith / Tirion** (the forge): ${g("tirion_runs")} fix run(s) - the model work that writes the code.\n`;
-  md += `  - keys used - ${Object.keys(led).filter((k) => /^key_\d+$/.test(k)).sort().map((k) => `key ${k.slice(4)}: ${led[k]}`).join(", ")}${g("key_failover") ? ` (failovers: ${g("key_failover")})` : ""}.\n`;
+  md += `  - keys used - ${Object.keys(led).filter((k) => /^key_\d+$/.test(k)).sort((a, b) => a.localeCompare(b)).map((k) => `key ${k.slice(4)}: ${led[k]}`).join(", ")}${g("key_failover") ? ` (failovers: ${g("key_failover")})` : ""}.\n`;
   md += `- **Maester** (prover): ${g("rescans")} SonarQube rescan(s), ${g("gate_checks")} gate check(s); verdicts: ${g("verified_fixed")} mended, ${g("partially_fixed")} partial, ${g("not_fixed")} left open, ${g("reverted_regression")} reverted, ${g("rejected_silenced")} rejected for silencing the scanner, ${g("rejected_broken")} for broken syntax, ${g("rejected_deleted")} for removing the file, ${g("scan_failed")} not scanned.\n`;
   md += `- **Raven** (reporter): ${g("reports")} report write(s).\n\n`;
   md += `---\n*No finding taken on trust. No fix believed without proof.*\n`;

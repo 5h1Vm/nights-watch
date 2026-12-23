@@ -5,13 +5,14 @@
 //        node shots.mjs <folder> --film-join  joins a run that is already going and shows its prompt
 //        node shots.mjs <folder> --film-plug  kills the crew in the middle of a fix and films it coming back
 //        node shots.mjs <folder> --rehearse   the same, but closes the orders instead of starting
+import { tmpdir } from "node:os";
 import { spawn } from "node:child_process";
 import { readFileSync, appendFileSync, globSync, mkdirSync, mkdtempSync, writeFile, writeFileSync } from "node:fs";
 const [dir, mode] = process.argv.slice(2), plug = mode === "--film-plug", join = mode === "--film-join", film = plug || join || mode === "--film", rehearse = mode === "--rehearse", count = Number(mode) || Infinity, page = "http://127.0.0.1:8790/", port = 9333;
 const sleep = (s) => new Promise((r) => setTimeout(r, s * 1000));
 const exe = globSync(process.env.HOME + "/.cache/ms-playwright/chromium_headless_shell-*/*/*headless*shell").sort().at(-1);
 mkdirSync(dir, { recursive: true });
-const browser = spawn(exe, [`--remote-debugging-port=${port}`, `--user-data-dir=${mkdtempSync("/tmp/nw-shots-")}`, "--window-size=1920,1080", "--hide-scrollbars", page], { stdio: "ignore", env: { ...process.env, TZ: "Asia/Kolkata" } });
+const browser = spawn(exe, [`--remote-debugging-port=${port}`, `--user-data-dir=${mkdtempSync(tmpdir() + "/nw-shots-")}`, "--window-size=1920,1080", "--hide-scrollbars", page], { stdio: "ignore", env: { ...process.env, TZ: "Asia/Kolkata" } });
 process.on("exit", () => browser.kill());
 for (const s of ["SIGINT", "SIGTERM", "SIGHUP"]) process.on(s, () => process.exit());
 let tab;

@@ -54,7 +54,7 @@ export function stories(verdicts: Verdict[]): FileStory[] {
 }
 
 function readLog(log: string) {
-  const lines = [...log.matchAll(/^(\S+) \[cycle \d+ \| \+([\d.]+)h\] *(.*)$/gm)].map((m) => ({ at: new Date(m[1]), hour: Number(m[2]), text: m[3] }));
+  const lines = [...log.matchAll(/^(\S+) \[cycle \d+ \| \+([\d.]+)h\](.*)$/gm)].map((m) => ({ at: new Date(m[1]), hour: Number(m[2]), text: m[3].trimStart() }));
   // After a restart the clock goes on, so the last line holds the hours of the whole night.
   return { start: lines[0]?.at, hours: lines.at(-1)?.hour ?? 0, ended: lines.some((l) => l.text.startsWith("DAWN")), cuts: lines.filter((l) => l.text.startsWith("RESUME")) };
 }

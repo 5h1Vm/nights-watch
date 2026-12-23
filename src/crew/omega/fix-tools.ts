@@ -241,7 +241,9 @@ export const maester_verify_file = tool({
     };
     let scan = { code: 0, stdout: "", stderr: "" };
     // No scan means no proof either way: put the file back and say so.
-    if (!(await look()) && !(await look())) {
+    let seen = await look();
+    if (!seen) seen = await look(); // one more try
+    if (!seen) {
       if (copy) putBack(copy);
       return finish({ fixed: 0, remaining: beforeCounts[file] || 0, otherRegression: 0, gate: "UNKNOWN", reverted: true, verdict: "scan-failed", scanTail: (scan.stdout + scan.stderr).trim().slice(-120) });
     }

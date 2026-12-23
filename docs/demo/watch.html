@@ -102,7 +102,7 @@ const quiet1=e=>/^heartbeat:/i.test(e[3]),brief=x=>/^heartbeat:/i.test(x)?"Stand
 function show(s,now){if(!s.phase&&!s.start)return;if(had!==!!s.letter){had=!!s.letter;$("post").hidden=!had;$("work").hidden=had;if(had)fill()}s.start||(s.start=new Date(now*1000).toISOString())
 if(s.end)now=Math.min(now,s.end)
 if(s.phase=="starting"||s.phase=="stopped"&&!s.dawn){now=Date.parse(s.start)/1000;Object.assign(s,{log:[],sess:{},led:{},verdicts:[],findings:[],diff:[],file:"",sent:null})}
-const q=Math.max(0,Math.floor(now-Date.parse(s.start)/1000));$("clock").textContent=`${q/3600|0}:${String((q/60|0)%60).padStart(2,0)}:${String(q%60).padStart(2,0)}`
+const q=Math.max(0,Math.floor(now-Date.parse(s.start)/1000));$("clock").textContent=`${Math.trunc(q/3600)}:${String(Math.trunc(q/60)%60).padStart(2,0)}:${String(q%60).padStart(2,0)}`
 const ph=s.phase||"running",st=ph=="starting"||ph=="down"||ph=="stopped"&&!s.dawn?"":s.stage=="rest"?"commander":s.stage,tried=new Set(s.verdicts.map(v=>v[0])).size,L=s.led||{},B=new Map
 s.verdicts.forEach(v=>{const b=B.get(v[0])||{file:v[0],all:v[3],fixed:0};b.last=v[1];b.fixed=v[5]==null?b.fixed+v[2]:Math.max(0,b.all-v[5]);b.last=v[1];b.at=v[4];B.delete(v[0]);B.set(v[0],b)})
 const proven=[...B.values()].reduce((n,b)=>n+Math.min(b.all,b.fixed),0)
