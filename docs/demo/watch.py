@@ -35,10 +35,12 @@ def reports():
         out[h[:8]] = [("DVNA" if "dvna" in p else "NodeGoat") + " night, " + time.strftime("%d %b %H:%M", time.localtime(os.path.getmtime(p))), p]
     p = C + "/ravens-letter.md"
     if os.path.exists(p): out = {"letter": ["The Raven's letter, " + time.strftime("%d %b", time.localtime(os.path.getmtime(p))), p], **out}
+    elif kept(): out = {"letter": ["The Raven's letter", kept()], **out}
     for n, t in (("results", "All results"), ("night-run-2026-12-21", "21 Dec run, hour by hour"), ("pull-the-plug", "Pull-the-plug test")):
         out[n] = [t, f"reports/{n}.md"]
     return out
 def letter(): return text(C + "/ravens-letter.md")
+def kept(): return max(glob.glob("reports/ravens-letter-*.md"), default="")  # the letter saved in the repository
 def render(md):
     """The small part of Markdown that the reports use. Everything is escaped first."""
     inl = lambda x: re.sub(r"`([^`]+)`", r"<code>\1</code>", re.sub(r"(?<![*\w])\*([^*]+)\*", r"<i>\1</i>", re.sub(r"\*\*(.+?)\*\*", r"<b>\1</b>", html.escape(x))))
@@ -180,12 +182,13 @@ def snap():
             "verdicts": [[v["file"], v["verdict"], v["fixed"], v["attempted"], v["ts"], v.get("remaining")] for v in ver]}
 def sample():
     global state
-    last, done = None, False  # done: the last frame of a finished night, letter included, is saved
+    last, done = None, bool(old and old.get("dawn") and old.get("letter"))  # done: the last frame of a finished night, letter included, is saved
     while True:
         try:
             s = snap(); k = json.dumps(s)
             if k != last:
                 last = k; state = {"t": time.time(), **s}
+                if done and s["dawn"] and s["phase"] == "stopped" and not s["verdicts"]: state = old  # a fresh copy shows the recorded night
                 if (s["phase"] in ("running", "down") or s["dawn"]) and "open" in s and not (s["dawn"] and done):
                     with open(rec(), "a", encoding="utf-8") as r: r.write(json.dumps(state) + "\n")
                     done = s["dawn"] and s["letter"]
@@ -198,7 +201,7 @@ class H(http.server.BaseHTTPRequestHandler):
         R = reports()
         if p == "/state": b, t = json.dumps(state), "application/json"
         elif p == "/frames": b, t = text(rec()), "text/plain"
-        elif p == "/letter": b, t = render(letter()), "text/html; charset=utf-8"
+        elif p == "/letter": b, t = render(letter() or text(kept())), "text/html; charset=utf-8"
         elif p == "/orders": b, t = json.dumps({"prompt": template().strip(), "default": text("src/crew/omega/prompt.txt").strip()}), "application/json"
         elif p == "/prompts": b, t = page("# Every prompt sent in this run\nThis is the exact text Tirion got, saved the moment it was sent. The list under each prompt comes from SonarCloud.\n" + ("" if text(C + "/prompts.jsonl") else "\nNo prompt has been sent yet.\n") + "\n".join(
             f"## {x['file']}\n{x['ts']}\n```\n{x['prompt']}\n```" for x in map(json.loads, text(C + "/prompts.jsonl").splitlines()))), "text/html; charset=utf-8"
