@@ -1,0 +1,143 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>The Night's Watch, live run</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600&family=Source+Sans+3:wght@400;600&display=swap">
+<style>
+:root{--bg:#090d13;--card:#121821;--head:#18202b;--line:#38465a;--text:#ece6d9;--mute:#9d9a92;--gold:#dcb974;--ice:#9ccbe6;--fire:#ff9d52;--green:#86cf93;--red:#f28479;--pad:24px;--gap:16px;--display:Cinzel,"Palatino Linotype",Georgia,serif}
+*{box-sizing:border-box;margin:0;scrollbar-width:thin;scrollbar-color:#3d4a5a transparent}
+a{color:inherit;text-decoration:none}a:hover{text-decoration:underline}a:focus-visible,summary:focus-visible,button:focus-visible,textarea:focus-visible,input:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+body{background:var(--bg);color:var(--text);font:16px/1.45 "Source Sans 3","Segoe UI",sans-serif;min-height:100vh;height:100vh;display:grid;grid-template-rows:auto auto minmax(560px,1fr);gap:var(--gap);padding-bottom:var(--pad);overflow:auto}
+.mute{color:var(--mute)}
+header{height:max(6.2vw,92px);position:relative;z-index:3;background:linear-gradient(#090d1300 60%,var(--bg)),url(/banner) 50% -3.3vw/100% auto no-repeat}
+h1{position:absolute;clip-path:inset(50%)}
+#oath{position:absolute;inset:auto 0 .45vw;text-align:center;font:italic max(1.05vw,15px) "Palatino Linotype",Georgia,serif;color:var(--gold);text-shadow:0 1px 8px #000}
+#btns,#time{position:absolute;top:50%;transform:translateY(-50%)}#btns{left:var(--pad)}#time{right:var(--pad)}
+#clock{font:600 30px/1 "Source Sans 3","Segoe UI",sans-serif;font-variant-numeric:tabular-nums;text-shadow:0 1px 8px #000}
+#btns{display:flex;gap:8px;z-index:4}.btn{height:34px;display:flex;align-items:center;gap:8px;padding:0 12px;background:#121821e6;border:1px solid var(--line);border-radius:6px;font-size:14px;cursor:pointer;list-style:none}.btn:hover{border-color:var(--gold);text-decoration:none}.btn svg{width:17px;height:17px;fill:currentColor}
+details{position:relative}#reps{position:absolute;left:0;top:40px;width:250px;background:var(--head);border:1px solid var(--line);border-radius:6px;padding:6px;box-shadow:0 12px 30px #000a}#reps a{display:block;padding:7px 10px;border-radius:4px}#reps a:hover{background:var(--line);text-decoration:none}
+#top{padding:0 var(--pad)}
+#flow{display:grid;grid-template-columns:1fr 32px 1fr 32px 1fr 32px 1fr 32px 1fr;align-items:center}
+.n{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:10px 14px;min-width:0;transition:border-color .3s,box-shadow .3s}.n h2{font:600 17px/1.3 var(--display)}.n p{color:var(--mute);font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.n b{display:block;font-weight:600;font-size:22px;line-height:1.25;margin-top:3px;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.n.on{border-color:var(--c);box-shadow:0 0 0 1px var(--c),0 0 24px -4px var(--c)}.n.on h2{color:var(--c)}
+.w{height:3px;background:#56667d}.w.on{background:repeating-linear-gradient(90deg,var(--fire) 0 8px,transparent 8px 16px);animation:go .7s linear infinite}@keyframes go{to{background-position:16px 0}}
+#loop{grid-column:3/8;grid-row:2;margin:0 calc((100% - 64px)/6);height:12px;border:solid #56667d;border-width:0 3px 3px;border-radius:0 0 8px 8px;position:relative}#loop:before{content:"";position:absolute;left:-7px;top:0;border:6px solid transparent;border-top:0;border-bottom:8px solid #56667d}#loop.on{border-color:var(--gold)}#loop.on:before{border-bottom-color:var(--gold)}
+#act{margin-top:12px;padding:6px 6px 6px 14px;background:var(--head);border-radius:8px;display:flex;align-items:center;gap:8px}#now{flex:1;font-size:24px;line-height:1.3;font-weight:600;color:var(--gold)}
+button{font:inherit;color:inherit}.go{background:var(--gold);color:#17120a;border-color:var(--gold);font-weight:600}.halt{color:var(--red)}button:disabled{opacity:.45;cursor:default}
+dialog{margin:auto;width:min(1100px,94vw);max-height:90vh;background:var(--card);color:var(--text);border:1px solid var(--line);border-radius:10px;padding:22px 24px;overflow:auto}dialog::backdrop{background:#000a}dialog h2{font:600 20px var(--display);margin-bottom:6px}
+textarea{width:100%;height:300px;margin:12px 0;background:#0c1118;color:var(--text);border:1px solid var(--line);border-radius:6px;padding:12px;font:18px/1.5 Consolas,monospace;resize:vertical}textarea:read-only{color:var(--mute)}
+.row{display:flex;align-items:center;gap:10px}.row input{width:64px;height:34px;background:#0c1118;color:var(--text);border:1px solid var(--line);border-radius:6px;padding:0 8px;font:inherit}.row .sp{flex:1}#err{color:var(--red);margin-top:10px}
+.sent{margin:12px 0 0}.sent summary{cursor:pointer;color:var(--gold)}.sent pre{white-space:pre-wrap;overflow-wrap:anywhere;font:13.5px/1.5 Consolas,monospace;background:#0c1118;border:1px solid var(--line);border-radius:6px;padding:10px 12px;margin-top:6px}
+main{display:grid;grid-template-columns:1fr 1.35fr 1.05fr;grid-template-rows:1.4fr 1fr;gap:var(--gap);padding:0 var(--pad);min-height:0}
+.card{background:var(--card);border:1px solid var(--line);border-radius:8px;min-width:0;min-height:0;display:flex;flex-direction:column;overflow:hidden}.tall{grid-row:1/3}
+.card>h2{flex:none;height:44px;padding:0 16px;background:var(--head);border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;gap:12px;font:600 18px var(--display);white-space:nowrap}.card>h2 a{font:14px "Source Sans 3","Segoe UI",sans-serif;color:var(--gold)}
+.body{padding:12px 16px;flex:1;min-height:0;overflow:auto}.fix{padding:12px 16px 10px;border-bottom:1px solid var(--line)}
+#big{display:flex;align-items:baseline;gap:7px;font-size:18px}#big b{font:600 28px/1 "Source Sans 3","Segoe UI",sans-serif;color:var(--ice);font-variant-numeric:tabular-nums}
+#bar{height:8px;overflow:hidden;background:var(--line);border-radius:7px;margin:10px 0 4px}#bar i{display:block;height:100%;width:0;background:var(--green);transition:width 1s}
+#bad{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px}#bad img{display:block;height:20px;max-width:100%}#scan{font-size:14px;margin-left:auto}
+#iss{padding:0}#iss,#ver{mask-image:linear-gradient(#000 calc(100% - 20px),transparent)}.i{display:block;padding:8px 16px;border-bottom:1px solid var(--line)}.i:hover{background:var(--head);text-decoration:none}.i.cur{background:#ff9d5217}.i small{display:block;color:var(--mute);font-size:13px}
+.VULNERABILITY{color:var(--red)}.BUG{color:var(--fire)}
+#file{font:600 16px Consolas,monospace;color:var(--fire);overflow-wrap:anywhere}.lab{font-weight:600;margin:14px 0 4px}.f{display:grid;grid-template-columns:62px 1fr;padding:3px 0}.f i{font-style:normal;color:var(--mute)}
+#diff{font:16px/1.5 Consolas,monospace;overflow-x:auto;border:1px solid var(--line);border-radius:6px;padding:6px 0;background:#0c1118}#diff div{white-space:pre-wrap;overflow-wrap:anywhere;padding:0 12px;color:var(--mute)}#diff .a{background:#86cf931f;color:#b0e6b9}#diff .d{background:#f284791f;color:#f7aca4}
+.e{display:grid;grid-template-columns:62px 116px 1fr;column-gap:12px;padding:3px 0;font-size:15px}.e time{color:var(--mute);font-variant-numeric:tabular-nums}.e em{font-style:normal;color:var(--gold);white-space:nowrap}.e em.Tirion{color:var(--fire)}.e em.Maester{color:var(--green)}.e em.Ranger{color:var(--ice)}.e span{overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}.e:hover span{-webkit-line-clamp:none}
+.edit span{color:var(--fire)}.bad span{color:var(--mute)}.e.fail span{color:var(--red)}.done span{color:var(--green)}.key{margin-bottom:8px;border-bottom:1px solid var(--line);padding-bottom:8px}.key span{color:var(--gold);font-weight:600}.say span{color:var(--mute);-webkit-line-clamp:1}
+.v{display:grid;grid-template-columns:1fr auto auto;gap:14px;padding:6px 0;border-bottom:1px solid var(--line)}.v a{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.v b{font-weight:600;white-space:nowrap}.v.ok b{color:var(--green)}.v.part b{color:var(--fire)}.v.no b{color:var(--red)}
+@media(max-width:1100px){body{height:auto;overflow:auto;display:block}#top{margin:16px 0}#flow{grid-template-columns:1fr 1fr;gap:10px}.w,#loop{display:none}main{display:grid;grid-template-columns:1fr;grid-template-rows:none}.tall{grid-row:auto}.card{height:480px}}
+@media(prefers-reduced-motion:reduce){.w.on{animation:none}}
+.empty .lab,.empty .sent,.empty #diff{display:none}.empty #file{font:inherit;color:var(--mute)}
+#bad{display:grid;grid-template-columns:repeat(3,max-content)}#bad a:nth-child(2){grid-column:2/4}
+#big,#big b{font-size:20px;line-height:1.45}
+main{grid-template-rows:2fr 1fr}
+.n{padding:10px 16px}#act{padding-left:17px}
+.e{grid-template-columns:62px 1fr}.e em,.e span{grid-column:2}.e em{font-weight:600}
+.e:has(.Tirion)+.e .Tirion,.e:has(.Maester)+.e .Maester,.e:has(.Ranger)+.e .Ranger,.e:has(.Commander)+.e .Commander{display:none}
+#iss,#ver,#log,.tall>.body{mask-image:linear-gradient(#000 calc(100% - 20px),transparent);padding-bottom:20px}
+#diff div{padding-left:calc(12px + 2ch);text-indent:-2ch}
+.f{grid-template-columns:72px 1fr}
+.v{grid-template-columns:1fr auto 92px;font-variant-numeric:tabular-nums}.v b{text-align:right}
+#log:empty:before,#ver:empty:before{content:"None yet";color:var(--mute)}
+.w.on{background-image:repeating-linear-gradient(90deg,var(--c) 0 8px,transparent 8px 16px)}
+.i small{font-size:14px}
+@media(max-width:1700px) and (min-width:1101px){#diff{font-size:14px}}
+.e em.Raven{color:#c9b8ff}[hidden]{display:none!important}
+#let{width:min(980px,94vw);height:90vh;padding:36px 64px 48px;background:radial-gradient(at 50% 0,#f3e6c8,#e3cfa3 70%,#cfb585);color:#2c2114;border:0;border-radius:4px;box-shadow:0 0 0 1px #7c6236,0 24px 80px #000;font-size:18px;line-height:1.6;scrollbar-color:#a58a58 transparent}
+#mid{flex:1;min-height:0;overflow:auto;padding:24px 30px;background:radial-gradient(at 50% 0,#f3e6c8,#e3cfa3 70%,#cfb585);color:#2c2114;font-size:17px;line-height:1.55;scrollbar-color:#a58a58 transparent}#mid h1{font-size:32px}#mid .q{font-size:19px}#mid pre{font-size:13.5px}#post{animation:land .9s ease-out}@keyframes land{from{opacity:0;transform:translateY(-40px)}}
+#shut{position:sticky;top:0;float:right;background:#2c2114;color:#f3e6c8;border-color:#2c2114}
+.ltr h1{position:static;clip-path:none;transform:none;letter-spacing:.02em;width:auto;opacity:1;filter:none;font:600 40px/1.2 var(--display);text-align:center;color:#4a1f14;background:none;-webkit-text-fill-color:currentColor;text-shadow:none;margin:0 0 6px}.ltr h1+p{text-align:center;color:#6b5637}.ltr h2{font:600 24px var(--display);color:#4a1f14;margin:34px 0 10px;border-bottom:1px solid #a58a5888;padding-bottom:4px}
+.ltr p{margin:8px 0}.ltr .q{font-size:21px;padding:0 0 0 22px;margin:0;border-left:4px solid #8c2f1b;padding-block:6px}.ltr li{margin:8px 0 8px 22px;list-style:"\2726  "}.ltr .step{margin-left:34px}
+.ltr pre{font:15px/1.45 Consolas,monospace;white-space:pre-wrap;overflow-wrap:anywhere;background:#2c21140f;border:1px solid #a58a5888;border-radius:4px;padding:12px 14px;margin:8px 0}.ltr pre .a{color:#1f5c27}.ltr pre .d{color:#96281a}
+.ltr code{font:.92em Consolas,monospace;background:#2c211414;border-radius:3px;padding:1px 5px}.ltr .row{display:grid;grid-template-columns:1.5fr .9fr 2fr;gap:16px;padding:7px 0;border-bottom:1px solid #a58a5866}.ltr .row.top{font-weight:600;color:#6b5637}.ltr .row span{overflow-wrap:anywhere}
+.ltr details{padding:5px 0;border-bottom:1px solid #a58a5844}.ltr summary{cursor:pointer}.ltr hr{border:0;border-top:1px solid #a58a58;margin:32px 0 16px}.ltr hr~p{text-align:center;font-size:22px;color:#4a1f14}
+.bdg{display:flex;font:12px/20px Verdana,sans-serif;border-radius:3px;overflow:hidden;color:#fff}.bdg:hover{text-decoration:none}.bdg i{font-style:normal;background:#555;padding:0 7px}.bdg b{font-weight:400;padding:0 7px;background:#c33}.bdg.ok b{background:#0a0}
+</style>
+<header><h1>The Night's Watch</h1><p id="oath">Night gathers, and now my watch begins. It shall not end until my death.</p><div id="btns"><a class="btn" target="_blank" aria-label="Project on GitHub" title="Project on GitHub" href="https://github.com/5h1Vm/nights-watch"><svg viewBox="0 0 16 16"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.6 7.6 0 0 1 4 0c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></svg>GitHub</a><details><summary class="btn">Past nights</summary><div id="reps"></div></details></div><div id="time"><b id="clock">0:00:00</b></div></header>
+<div id="top"><div id="flow"></div><div id="act"><div id="now"></div><button class="btn" id="ord">Prompt</button><button class="btn" id="run"></button></div></div>
+<main>
+<section class="card"><h2><span id="name">SonarCloud</span><a target="_blank" id="proj">Open project</a></h2><div class="fix"><div id="bad"></div><div id="big"><b id="open"></b><span id="of"></span><span class="mute" id="scan"></span></div><div id="bar"><i></i></div></div><div class="body" id="iss"></div></section>
+<section class="card tall" id="post" hidden><h2>The Raven's letter<a href="#" id="rav">Open large</a></h2><div class="ltr" id="mid"></div></section>
+<section class="card tall" id="work"><h2>File being fixed </h2><div class="body"><div id="file"></div><div class="lab">Issues</div><div id="finds"></div><div class="lab">Changes</div><div id="diff"></div><details class="sent"><summary>Prompt sent</summary><pre id="sent"></pre></details></div></section>
+<section class="card tall"><h2>Live log</h2><div class="body" id="log"></div></section>
+<section class="card" style="grid-column:1;grid-row:2"><h2>The Maester's verdicts</h2><div class="body" id="ver"></div></section>
+</main>
+<dialog id="dlg"><h2>Prompt</h2><p class="mute">{file} is the file name. {findings} is SonarCloud's issue list.</p><textarea id="txt" spellcheck="false" aria-label="Prompt"></textarea><div class="row"><label for="hrs">Hours</label><input id="hrs" type="number" min="0.5" max="12" step="0.5" value="6"><button class="btn" id="def">Reset</button><a class="btn" target="_blank" href="/prompts">Sent prompts</a><span class="sp"></span><button class="btn" id="cls">Close</button><button class="btn go" id="beg">Start</button></div><p id="err"></p></dialog>
+<dialog id="let"><button class="btn" id="shut">Close</button><article class="ltr" id="ltr"></article></dialog>
+<script>
+const K="5h1vm_nodegoat",S="https://sonarcloud.io/project/",$=i=>document.getElementById(i),el=(t,c,x)=>{const e=document.createElement(t);e.className=c||"";if(x!=null)e.textContent=x;return e},ln=(c,x,u)=>{const a=el("a",c,x);a.href=u;a.target="_blank";return a},issue=k=>`${S}issues?id=${K}&open=${encodeURIComponent(k)}`
+$("proj").href=S+"overview?id="+K
+const badges=()=>$("bad").replaceChildren(...["alert_status","security_rating","vulnerabilities","bugs","code_smells"].map(m=>{const a=ln("",null,S+"overview?id="+K),i=el("img");i.alt=m;i.src=`https://sonarcloud.io/api/project_badges/measure?project=${K}&metric=${m}&t=${Date.now()}`;a.append(i);return a}))
+// SonarCloud's badge pictures only know today. A replay draws the values that were recorded at that moment.
+const drawn=s=>$("bad").replaceChildren(...[["quality gate",s.gate=="OK"?"passed":"failed",s.gate=="OK"],...["VULNERABILITY","BUG","CODE_SMELL"].map((k,i)=>[["vulnerabilities","bugs","code smells"][i],(s.kinds||{})[k]||0,!(s.kinds||{})[k]])].map(([a,b,ok])=>{const e=el("a","bdg "+(ok?"ok":"no"));e.append(el("i","",a),el("b","",b));return e}))
+const R=[["ranger","Ranger","Reads the issues","--ice"],["commander","Lord Commander","Picks a file","--gold"],["blacksmith","Blacksmith","Fixes it with Tirion","--fire"],["maester","Maester","Rescans to verify","--green"],["raven","Raven","Writes the report","--ice"]]
+R.forEach((r,i)=>{if(i){const w=el("div","w");w.id="w"+i;w.style.setProperty("--c",`var(${r[3]})`);$("flow").append(w)}const n=el("div","n");n.id=r[0];n.style.setProperty("--c",`var(${r[3]})`);n.append(el("h2","",r[1]),el("p","",r[2]),el("b"));$("flow").append(n)})
+{const l=el("div");l.id="loop";$("flow").append(l)}
+const plural=(n,w)=>`${n} ${w}${n==1?"":"s"}`,ago=s=>s<90?plural(Math.round(s),"second")+" ago":plural(Math.round(s/60),"minute")+" ago"
+onclick=e=>{const d=document.querySelector("#btns details");d.contains(e.target)||(d.open=false)}
+onkeydown=e=>{if(e.key=="Escape")document.querySelector("#btns details").open=false}
+let seen,pinned,lsig,gsig,phaseNow
+const post=async(u,b)=>{const e=(await(await fetch(u,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(b||{})})).json()).error;$("err").textContent=e;return !e}
+const orders=async()=>{const o=await(await fetch("/orders")).json();$("txt").value=o.prompt;$("txt").dataset.def=o.default;$("err").textContent=phaseNow=="stopped"?"":"Stop the run to edit.";$("dlg").showModal()}
+$("ord").onclick=orders;$("cls").onclick=()=>$("dlg").close();$("def").onclick=()=>$("txt").value=$("txt").dataset.def
+$("beg").onclick=async()=>{if(await post("/start",{prompt:$("txt").value,hours:+$("hrs").value}))$("dlg").close()}
+$("run").onclick=()=>phaseNow=="stopped"?orders():confirm("Stop this run?")&&post("/stop")
+let had;
+// The crew's log is long. The page says the same in fewer words and shows a row of quiet checks once.
+const quiet1=e=>/^heartbeat:/i.test(e[3]),brief=x=>/^heartbeat:/i.test(x)?"Stands guard":(x.match(/^DAWN: .* after ([\d.]+)h/)||[])[1]?`Dawn. The watch ended after ${(+x.match(/after ([\d.]+)h/)[1]).toFixed(1)} hours`:x.replace(/^Backlog: (\d+) files with findings.*\((\d+) findings total\)\.?$/,"$2 issues in $1 files").replace(/^Backlog pass complete.*/,"Every file tried once").replace(/^Watch pass: (\d+) file.*/,"$1 files still open, tries again")
+function show(s,now){if(!s.phase&&!s.start)return;if(had!==!!s.letter){had=!!s.letter;$("post").hidden=!had;$("work").hidden=had;if(had)fill()}s.start||(s.start=new Date(now*1000).toISOString())
+if(s.end)now=Math.min(now,s.end)
+if(s.phase=="starting"||s.phase=="stopped"&&!s.dawn){now=Date.parse(s.start)/1000;Object.assign(s,{log:[],sess:{},led:{},verdicts:[],findings:[],diff:[],file:"",sent:null})}
+const q=Math.max(0,Math.floor(now-Date.parse(s.start)/1000));$("clock").textContent=`${q/3600|0}:${String((q/60|0)%60).padStart(2,0)}:${String(q%60).padStart(2,0)}`
+const ph=s.phase||"running",st=ph=="starting"||ph=="down"||ph=="stopped"&&!s.dawn?"":s.stage=="rest"?"commander":s.stage,tried=new Set(s.verdicts.map(v=>v[0])).size,L=s.led||{},B=new Map
+s.verdicts.forEach(v=>{const b=B.get(v[0])||{file:v[0],all:v[3],fixed:0};b.last=v[1];b.fixed=v[5]==null?b.fixed+v[2]:Math.max(0,b.all-v[5]);b.last=v[1];b.at=v[4];B.delete(v[0]);B.set(v[0],b)})
+const proven=[...B.values()].reduce((n,b)=>n+Math.min(b.all,b.fixed),0)
+const E=s.sess||{};
+const live=ph=="running"||ph=="down"||s.dawn,gone=live&&s.base&&s.open!=null?Math.max(0,Math.min(s.base-s.open,proven)):null,count=ph=="starting"?"– / – fixed":gone!=null?`${gone} / ${s.base} fixed`:plural(s.open,"issue")
+const stat={ranger:s.open==null?"":ph=="starting"?"– issues":plural(s.dawn&&gone!=null?s.base-gone:s.open,"issue"),commander:!st?"Ready":s.idle?"Done":E.try?`Retry ${E.try}${E.tries?` / ${E.tries}`:""}`:`File ${Math.min(s.files,tried+(s.stage=="rest"||s.verdicts.some(v=>v[0]==s.file)?0:1))} / ${s.files}`,blacksmith:plural(L.tirion_runs||0,"session"),maester:`${gone??proven} fixed`,raven:s.letter?"Letter sent":st=="raven"?"Done":"Waiting"}
+R.forEach((r,i)=>{const on=r[0]==st;$(r[0]).classList.toggle("on",on);$(r[0]).lastChild.textContent=stat[r[0]];if(i)$("w"+i).className="w"+(on&&!s.dawn&&!(i==1&&tried)?" on":"")});$("loop").className=st=="commander"&&tried?"on":"";
+const f=s.file.split("/").pop(),last=s.verdicts.at(-1)
+$("now").textContent={ranger:"Reading issues",blacksmith:`Fixing ${f}`,maester:`Rescanning ${f}`,rest:last?`${last[0].split("/").pop()}: ${last[2]} / ${last[3]} fixed`:"",raven:"Report ready"}[s.stage]
+if(s.idle)$("now").textContent="On guard until dawn"
+$("now").style.color=ph=="down"?"var(--red)":""
+if(ph=="down")$("now").textContent="Crew down"
+if(ph=="starting")$("now").textContent="Resetting and rescanning"
+if(s.dawn&&s.base)$("now").textContent=count
+if(ph=="stopped"&&!s.dawn)$("now").textContent=s.note||"Ready"
+$("run").textContent=ph=="stopped"?"Start":"Stop";$("run").className="btn "+(ph=="stopped"?"go":"halt");$("beg").disabled=$("def").disabled=$("txt").readOnly=ph!="stopped";phaseNow=ph
+$("sent").textContent=s.sent&&s.sent.file==s.file?s.sent.prompt:"None yet"
+const quiet=(now-(s.beat||now))/60;if(quiet>8&&ph=="running"&&!s.end&&!s.idle)$("now").textContent=`No activity for ${Math.round(quiet)} minutes`
+if(s.name)$("name").textContent="SonarCloud: "+s.name
+if(s.open!=null){$("open").textContent=count.split(" ")[0];$("of").textContent=count.slice(count.indexOf(" ")+1);$("bar").firstChild.style.width=(gone!=null?100*gone/s.base:0)+"%"
+$("scan").textContent=s.ok&&now-s.ok>60?`No answer since ${new Date(s.ok*1000).toTimeString().slice(0,5)}`:`Scanned ${ago(Math.max(0,(live?now:Date.now()/1000)-Date.parse(s.scan)/1000))}`
+const bk=speed?JSON.stringify([s.gate,s.kinds]):s.scan;if(seen!=bk){seen=bk;speed?drawn(s):badges()}
+if(ph=="starting")s.issues=[]
+const left=s.dawn&&!s.issues.length?[...B.values()].filter(b=>b.fixed<b.all):[];
+const k=JSON.stringify([s.issues,s.file,left.length]);if(k!=pinned){pinned=k;$("iss").replaceChildren(...left.map(b=>{const a=el("div","i",b.file),m=el("small","","Still open, needs a person");a.append(m);return a}),...[...s.issues].sort((a,b)=>(b[1]==s.file)-(a[1]==s.file)).map(i=>{const a=ln("i"+(i[1]==s.file?" cur":""),i[5],issue(i[0]));const m=el("small","",`${i[1]}${i[2]?", line "+i[2]:""}  `);m.append(el("span",i[3],i[3].replace("_"," ").toLowerCase()+", "+i[4].toLowerCase()));a.append(m);return a}));$("iss").scrollTop=0}}
+const D=$("log"),sig=JSON.stringify(s.log);if(sig!=lsig){lsig=sig;D.replaceChildren(...[...(s.log||[])].reverse().filter((e,i,a)=>!(quiet1(e)&&i&&quiet1(a[i-1]))).map(e=>{const d=el("div","e "+e[2]);d.append(el("time","",new Date(e[0]*1000).toTimeString().slice(0,8)),el("em",e[1],e[1]),el("span","",brief(e[3])));return d}));}
+const g=JSON.stringify([s.file,s.findings,s.diff,s.verdicts]);if(g==gsig)return;gsig=g
+document.body.classList.toggle("empty",!s.file);$("file").textContent=s.file||"None yet";$("finds").replaceChildren(...s.findings.map(x=>{const a=ln("f",null,issue(x[1]));a.append(el("i","","Line "+x[0]),el("span","",x[2]));return a}))
+$("diff").replaceChildren(...(s.diff.length?s.diff.map((l,i)=>l[0]=="@"?i?el("div","","⋯"):"":el("div",l[0]=="+"?"a":l[0]=="-"?"d":"",l||" ")):[el("div","mute","No change yet")]))
+$("ver").replaceChildren(...[...B.values()].reverse().map(b=>{const d=el("div","v "+(b.last=="verified-fixed"?"ok":b.fixed?"part":"no"));d.append(ln("",b.file.split("/").slice(-2).join("/"),`https://sonarcloud.io/code?id=${K}&selected=${encodeURIComponent(K+":"+b.file)}`),el("span","mute",new Date(b.at).toTimeString().slice(0,5)),el("b","",`${Math.min(b.all,b.fixed)} / ${b.all} fixed`));return d}))}
+fetch("/reports").then(r=>r.json()).then(L=>L.forEach(r=>$("reps").append(ln("",r[1],"/report/"+r[0]))))
+$("shut").onclick=()=>$("let").close();$("let").onclick=e=>{if(e.target==$("let"))$("let").close()}
+const fill=async()=>{$("mid").innerHTML=$("ltr").innerHTML=await(await fetch("/letter")).text();$("mid").scrollTop=0}
+$("rav").onclick=e=>{e.preventDefault();$("let").showModal();$("let").scrollTop=0;$("shut").blur()}
+const speed=+new URLSearchParams(location.search).get("speed")
+if(speed)fetch("/frames").then(r=>r.text()).then(t=>{const F=t.trim().split("\n").map(JSON.parse).filter((f,i)=>!i||f.open!=null),a=F[0].t,z=performance.now();let i=0;(function f(){const n=a+(performance.now()-z)/1000*speed;while(i<F.length-1&&F[i+1].t<=n)i++;show(F[i],Math.min(n,F.at(-1).t));if(n<F.at(-1).t)requestAnimationFrame(f)})()})
+else setInterval(async()=>{try{show(await(await fetch("/state")).json(),Date.now()/1000)}catch{}},1000)
+</script></html>

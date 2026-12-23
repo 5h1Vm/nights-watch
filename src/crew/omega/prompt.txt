@@ -1,0 +1,4 @@
+In the file {file}, and ONLY that file, fix these SonarQube findings. Make the smallest change that resolves each one and keep the page working. Keep going until all SonarQube issues are fixed.
+These are code files, not PDFs. When you read one, leave the PDF options (pages, requests) as null.
+
+{findings}

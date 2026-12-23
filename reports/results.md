@@ -1,6 +1,8 @@
 # Results
 
-The crew runs blind. It gets no list of findings and no hints. It reads the live findings from SonarQube, writes a fix for each one with Tirion, and proves the fix with a new scan before it keeps it.
+The crew gets no list of findings. It reads the live findings from SonarQube, writes a fix for each one with Tirion, and proves the fix with a new scan before it keeps it.
+
+The prompts up to 21 December held fix hints for four rules. The hints were removed on 23 December. Two fixes of the 21 December run only silenced the scanner with a NOSONAR comment. The Maester now rejects such edits.
 
 The early runs targeted the critical vulnerabilities. The later runs drive the whole finding count down toward a clean scan, and still report honestly what cannot be proven fixed.
 
@@ -8,6 +10,7 @@ The early runs targeted the critical vulnerabilities. The later runs drive the w
 
 | Run | Target | Findings | Fixed and proven |
 | --- | --- | --- | --- |
+| Final run, 22/23 December | OWASP NodeGoat | 55 → 1 | 54 (98%) |
 | Blind run | OWASP NodeGoat | 39 → 10 | 29 (74%) |
 | Overnight campaign | NodeGoat and DVNA | 59 → 19 | 40 (68%) |
 | Endurance | continuous watch | | 7.06 hours, 80 cycles, no crash |
@@ -16,11 +19,11 @@ The early runs targeted the critical vulnerabilities. The later runs drive the w
 
 Every "fixed" above was confirmed by a fresh SonarQube scan, not claimed on trust. The 7.06 hour endurance figure is the 18 December run. The 11 hour durability figure is the 19 December run, which stayed alive across a long idle gap and resumed to finish.
 
-The findings left open are the genuinely hard ones: a committed private key, Docker base-image hardening, an SSRF. The crew does not mark these fixed without proof.
+The final run left one finding open: the private key in `artifacts/cert/server.key`. A person has to replace it. SonarQube Cloud shows 0 open, because Tirion took the key out of git and the scanner no longer sees it. The crew still counts it as open. The crew does not mark a finding fixed without proof.
 
 ## Deep proof: a real attack, stopped
 
-The crew found an `eval()` on raw request input in a contributions handler (SonarQube `jssecurity:S5334`, code injection, CWE-94). It is a remote code execution primitive: attacker-controlled input reaches the interpreter. The Maester reproduced the exploit in a network-isolated Docker sandbox, so execution was contained. Tirion replaced the sink with integer parsing. The same payload then failed.
+The crew found an `eval()` on raw request input in a contributions handler (SonarQube `jssecurity:S5334`, code injection, CWE-94). It is a remote code execution primitive: attacker-controlled input reaches the interpreter. The Maester reproduced the exploit in a network-isolated Docker sandbox, so execution was contained. Tirion was told to use integer parsing for this proof. The same payload then failed (18 December evidence).
 
 Before:
 
@@ -39,6 +42,16 @@ The crew did not assert the fix. It executed the exploit, applied the patch, and
 ## Per-run detail
 
 Each subsection below lists the numbers from the run's own log or report. The Dec 18 and Dec 19 runs have no screenshots. Their numbers are given in text only.
+
+### Final run, 22/23 December, OWASP NodeGoat
+
+- Log: `runs/nightshift-2026-12-22T22-19-46-955Z.log`. Report: [the Raven's letter](ravens-letter-2026-12-23.md), which also shows on the live page.
+- Length: 6.04 hours. Scope: 55 findings in 27 files.
+- Result: 54 fixed and 1 open. 26 files fully cleared.
+- Open: the private key in `artifacts/cert/server.key`. A person has to replace it and remove it from the git history.
+- A clean scan is not proof that the app works. Two of the 54 fixes were too strict: the new pattern in `app/routes/session.js` refused every sign-up address, and `/learn` in `app/routes/index.js` always led home. Both were found by using the app after the run and then repaired. The crew now starts the app and tests it before the shift ends.
+- The Maester rejected 2 bad edits. One deleted `server.key`. One silenced the scanner in `config/env/test.js`, and a later attempt fixed that file.
+- Retry cap: 6 retries per file after the first attempt. `app/routes/index.js` passed on the last retry.
 
 ### Blind run, 18 December, OWASP NodeGoat
 
@@ -76,9 +89,9 @@ Each subsection below lists the numbers from the run's own log or report. The De
 - A failover means Tirion made no edit on one key, so the crew moved to the next key.
 - Still open: Docker hardening in both targets, the committed private key in `artifacts/cert/server.key`, two injection findings that need a query refactor, and an SSRF in `app/routes/research.js`.
 
-### Current blind run, 21 December, NodeGoat (in progress)
+### Assisted run, 21 December, NodeGoat
 
-- Status: **still running.** The numbers below are a snapshot from the last report entry, not a final result.
+- Status: finished. The numbers below are a snapshot at 4.3 hours. The process stopped at 5.6 hours and resumed at 6.2 hours.
 - Target length: 6 hours. Baseline: 55 findings (39 security, 16 code smells) across 27 files.
 - At 12:53 IST, about 4.3 hours in, SonarCloud showed 4 open findings. The retry pass was on attempt 3 of 6.
 - The four findings that resist are a committed private key (`artifacts/cert/server.key`), an SSRF in `app/routes/research.js`, and two JavaScript rule findings in `server.js` and `app/routes/profile.js`.

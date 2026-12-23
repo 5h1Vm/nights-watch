@@ -8,6 +8,9 @@ import { appendFileSync, mkdirSync, readFileSync, writeFileSync, renameSync, exi
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import { chat } from "../llm/nim.js";
+import { proveApp } from "./app-tests.js";
+import { closingMs, filesToRetry } from "./retry.js";
+import { ravenLetter, readNight } from "./raven.js";
 
 const run = promisify(execFile);
 const HOURS = Number(process.env.NW_WATCH_HOURS ?? "6");
@@ -29,13 +32,14 @@ mkdirSync(CREW, { recursive: true });
 const LOCK = `${RUNS}/nightshift.lock`;
 if (!process.env.NW_REPORT_ONLY) acquireLock(LOCK, "nightshift");
 
-type State = { startedAt: number; cycles: number; logFile: string; done: string[]; endedAt?: number };
+type State = { startedAt: number; cycles: number; logFile: string; done: string[]; attempts?: Record<string, number>; failedScans?: Record<string, number>; endedAt?: number; proved?: boolean };
 const freshState = (): State => ({ startedAt: Date.now(), cycles: 0, logFile: `${RUNS}/nightshift-${new Date().toISOString().replace(/[:.]/g, "-")}.log`, done: [] });
 let state: State;
 let resumed = false;
 if (existsSync(STATE)) { try { state = JSON.parse(readFileSync(STATE, "utf8")); resumed = true; } catch { state = freshState(); } }
 else { state = freshState(); try { writeFileSync(LEDGER, "{}"); } catch {} }
-if (process.env.NW_REPORT_ONLY) { await writeNightReport(true); process.exit(0); }
+if (process.env.NW_REPORT_ONLY) { await writeNightReport(true); writeLetter(); process.exit(0); }
+if (state.endedAt) { console.log("This night is over. Start a new one with docs/demo/night-demo.sh."); process.exit(0); }
 
 function save() { const tmp = STATE + ".tmp"; writeFileSync(tmp, JSON.stringify(state, null, 2)); renameSync(tmp, STATE); }
 function bump(key: string, n = 1) { let l: Record<string, number> = {}; try { l = JSON.parse(readFileSync(LEDGER, "utf8")); } catch {} l[key] = (l[key] || 0) + n; try { writeFileSync(LEDGER, JSON.stringify(l, null, 2)); } catch {} }
@@ -60,22 +64,26 @@ function groupByFile(findings: any[]): Map<string, any[]> {
 // Shared by the backlog pass and the watch re-forge loop. The caller owns resume-bookkeeping
 // (state.done / worked, the retry counter), then save()s and sleeps AFTER this returns, so the
 // file is marked done durably before the inter-file gap. This helper does forge + verify + log only.
-async function forgeOneFile(file: string, findings: any[], label: string, context: string): Promise<void> {
+async function forgeOneFile(file: string, findings: any[], label: string, context: string): Promise<string> {
   writeFileSync(CURRENT, JSON.stringify({ file, findings }, null, 2));
   const rules = [...new Set(findings.map((f) => f.rule))].join(", ");
   log(`${label}: ${file} (${findings.length} finding(s): ${rules}). Handing to Tirion...`);
+  let ok = true;
   try {
     await app.runWorkflow(fixOneFile, `Fix ${file}`, fileContext(context));
   } catch (e: any) {
+    ok = false;
     log(`  workflow error on ${file} (continuing): ${e?.message ?? e}`);
   }
   let verdict = "unknown", fixed = 0, attempted = findings.length, gate = "?";
-  if (existsSync(NIGHTLOG)) {
-    const recs = readFileSync(NIGHTLOG, "utf8").split("\n").filter(Boolean).map((l) => JSON.parse(l));
+  if (ok && existsSync(NIGHTLOG)) {
+    const recs = readFileSync(NIGHTLOG, "utf8").split("\n").filter(Boolean).map((l) => { try { return JSON.parse(l); } catch { return {}; } });
     const last = [...recs].reverse().find((r) => r.file === file);
     if (last) { verdict = last.verdict; fixed = last.fixed; attempted = last.attempted; gate = last.gate; }
   }
   log(`  Maester: ${file} -> ${verdict} (${fixed}/${attempted} findings gone, gate=${gate}).`);
+  writeLetter(); // always current, so a night that is stopped early still has its letter
+  return verdict;
 }
 
 function severityWeight(s: string): number {
@@ -119,12 +127,14 @@ log(`Backlog pass complete: worked ${worked} file(s) this pass. Holding the watc
 
 // Hold the watch until the shift is up (NW_SHIFT_NO_HOLD skips this, for tests).
 // This is REAL work, not idle heartbeats: each cycle rescans the Wall and re-forges
-// any finding still open, capped per file so the crew does not hammer a finding it
-// genuinely cannot prove. Every attempt and its honest verdict is logged.
+// any finding still open, again and again until the closing check is due. NW_WATCH_MAX_RETRY
+// sets a limit per file, 0 means none. Every attempt and its honest verdict is logged.
 if (!process.env.NW_SHIFT_NO_HOLD) {
-  const attempts: Record<string, number> = {};
-  const MAX_RETRY = Number(process.env.NW_WATCH_MAX_RETRY ?? "6");
+  // Kept in the state file, so a restart neither forgets a try nor reuses its finished Omega thread.
+  const attempts = (state.attempts ??= {}), failedScans = (state.failedScans ??= {});
+  const MAX_RETRY = Number(process.env.NW_WATCH_MAX_RETRY ?? "0");
   const deadline = () => Date.now() - state.startedAt >= HOURS * 3_600_000;
+  const closing = () => Date.now() - state.startedAt >= HOURS * 3_600_000 - closingMs(HOURS);
   while (!deadline()) {
     state.cycles++;
     // Rescan: pull the current open findings fresh from SonarCloud.
@@ -132,19 +142,22 @@ if (!process.env.NW_SHIFT_NO_HOLD) {
     if (ok) bump("ranger_pulls");
     else log("Watch: Ranger could not reach SonarCloud this cycle; standing on last known findings.");
     const open = groupByFile(readFindings());
-    const todo = [...open.keys()].filter((f) => (attempts[f] ?? 0) < MAX_RETRY).sort((a, b) => fileScore(open.get(b)!) - fileScore(open.get(a)!) );
+    const todo = filesToRetry({ open, attempts, cap: MAX_RETRY, closing: closing() }).sort((a, b) => fileScore(open.get(b)!) - fileScore(open.get(a)!) );
     if (todo.length === 0) {
-      log(`heartbeat: watch alive; ${open.size} finding-file(s) remain, all at the retry cap (${MAX_RETRY}). Standing guard.`);
+      if (!state.proved) { await finalProof(); continue; }
+      log(`heartbeat: watch alive; ${open.size} finding-file(s) remain. Standing guard.`);
       save();
       await sleep(HEARTBEAT_MS);
       continue;
     }
-    log(`Watch pass: ${open.size} file(s) still open; re-forging ${todo.length} under retry cap ${MAX_RETRY}.`);
+    log(`Watch pass: ${open.size} file(s) still open; re-forging ${todo.length}.`);
     for (const file of todo) {
-      if (deadline()) break;
-      attempts[file] = (attempts[file] ?? 0) + 1;
-      const findings = open.get(file)!;
-      await forgeOneFile(file, findings, `  Re-forge (attempt ${attempts[file]}/${MAX_RETRY})`, `nightshift-${file.replace(/[\/\\]/g, "_")}-r${attempts[file]}`);
+      if (closing()) break;
+      const n = (attempts[file] ?? 0) + 1, lost = failedScans[file] ?? 0;
+      const verdict = await forgeOneFile(file, open.get(file)!, `  Re-forge (attempt ${n}${MAX_RETRY > 0 ? `/${MAX_RETRY}` : ""})`, `nightshift-${file.replace(/[\/\\]/g, "_")}-r${n}${lost ? `-s${lost}` : ""}`);
+      if (verdict === "scan-failed") failedScans[file] = lost + 1; // the scanner failed, not the fix: the try does not count
+      else attempts[file] = n;
+      state.proved = false; // the code changed, so the closing check runs again
       save();
       await sleep(SHIFT_GAP_MS);
     }
@@ -153,10 +166,12 @@ if (!process.env.NW_SHIFT_NO_HOLD) {
     await sleep(HEARTBEAT_MS);
   }
 }
+if (!state.proved) await finalProof();
 state.endedAt = Date.now();
 await writeNightReport(true);
-log(`DAWN: the night shift has ended after ${HOURS}h. ${state.done.length} files worked. The realm endures.`);
+log(`DAWN: the night shift has ended after ${((state.endedAt - state.startedAt) / 3_600_000).toFixed(2)}h. ${state.done.length} files worked. The realm endures.`);
 save();
+writeLetter();
 
 // -------- honest morning report from the journal --------
 
@@ -170,7 +185,7 @@ function parseLog(): { lines: { h: string; msg: string }[]; attempts: Map<string
     const m = raw.match(/\+(\d+\.\d+)h\]\s(.*)$/);
     if (!m) continue;
     lines.push({ h: m[1], msg: m[2] });
-    const fm = m[2].match(/^\s*(?:Forge|Re-forge \(attempt \d+\/\d+\)): (\S+) \(/);
+    const fm = m[2].match(/^\s*(?:Forge|Re-forge \(attempt \d+(?:\/\d+)?\)): (\S+) \(/);
     if (fm) attempts.set(fm[1], (attempts.get(fm[1]) ?? 0) + 1);
   }
   return { lines, attempts };
@@ -194,11 +209,35 @@ async function reflectWhyOpen(file: string, rules: string[], attempts: number, v
   }
 }
 
+// Once no fix is left to try: test the app, then scan everything one last time.
+async function finalProof() {
+  const late = () => Date.now() - state.startedAt >= HOURS * 3_600_000;
+  try {
+    if (!process.env.NW_NO_APP_TESTS) await proveApp(log, undefined, late);
+    log("Maester: final scan.");
+    const ok = await run("/bin/bash", ["src/crew/rescan.sh"], { timeout: 460000, maxBuffer: 16 * 1024 * 1024 }).then(() => true, () => false);
+    bump("rescans");
+    const gate = (await run("/bin/bash", ["src/crew/gate-status.sh"], { timeout: 60000 }).catch(() => ({ stdout: "UNKNOWN" }))).stdout.trim();
+    log(ok ? `Maester: final scan done, quality gate ${gate === "OK" ? "passed" : gate}.` : "Maester: the final scan failed. Nothing is claimed.");
+  } catch (e: any) { log(`Maester: the final check stopped early. ${e?.message ?? e}`); }
+  state.proved = true; save();
+}
+
+// The letter is only a view of the run's own files. A problem here must never stop the watch.
+function writeLetter() {
+  try { writeFileSync(`${CREW}/ravens-letter.md`, ravenLetter(readNight(CREW, state.logFile))); }
+  catch (e: any) { log(`Raven: the letter could not be written. ${e?.message ?? e}`); }
+}
+
 async function writeNightReport(final = false) {
   if (!process.env.NW_REPORT_ONLY) bump("reports");
   const recs = existsSync(NIGHTLOG) ? readFileSync(NIGHTLOG, "utf8").split("\n").filter(Boolean).map((l) => { try { return JSON.parse(l); } catch { return null; } }).filter(Boolean) : [];
   const byFileLast = new Map<string, any>();
-  for (const r of recs) byFileLast.set(r.file, r);
+  // Latest verdict per file, with the fixes of every attempt added up: a retry only sees what is still open.
+  for (const r of recs) {
+    const p = byFileLast.get(r.file);
+    byFileLast.set(r.file, p ? { ...r, attempted: p.attempted, fixed: r.remaining == null ? Math.min(p.attempted, p.fixed + (r.fixed || 0)) : Math.max(0, p.attempted - r.remaining) } : r);
+  }
   const rows = [...byFileLast.values()];
   const totalAttempted = rows.reduce((a, r) => a + (r.attempted || 0), 0);
   const totalFixed = rows.reduce((a, r) => a + (r.fixed || 0), 0);
@@ -207,6 +246,7 @@ async function writeNightReport(final = false) {
   const notFixed = rows.filter((r) => r.verdict === "not-fixed").length;
   const reverted = rows.filter((r) => r.verdict === "reverted-regression").length;
   const elapsedH = (((state.endedAt ?? Date.now()) - state.startedAt) / 3_600_000).toFixed(2);
+  const rejected = rows.filter((r) => /^(rejected|scan-failed)/.test(r.verdict)).length;
   const { lines: logLines, attempts } = parseLog();
 
   // Detect a pull-the-plug interruption: a RESUME line means the watch was killed and came back.
@@ -217,22 +257,22 @@ async function writeNightReport(final = false) {
   const interruptedAtH = wasInterrupted ? logLines.slice(0, resumeIdx).reduce((mx, l) => Math.max(mx, Number(l.h)), 0).toFixed(2) : "0";
 
   const isSecret = (r: any) => String(r.file).endsWith("server.key") || (r.rules || []).some((x: string) => String(x).startsWith("secrets:"));
-  const ROTATION = "Needs a human. This is a committed private key, so the real fix is to revoke and rotate the key at its issuer, then purge it from git history (git filter-repo or BFG). Deleting the line alone would not revoke an already-exposed key, so the crew reports it open rather than fake a fix. Shell and git-history actions are outside the crew's sandbox by design.";
+  const ROTATION = "Needs a human. This is a committed private key, so the real fix is to revoke and rotate the key at its issuer, then purge it from git history (git filter-repo or BFG). Deleting the line alone would not revoke an already-exposed key, so the crew reports it open rather than fake a fix.";
   const needsHuman = rows.filter((r) => r.verdict !== "verified-fixed" && isSecret(r));
 
   let md = `# The Night's Watch, Morning Report\n\n`;
   md += wasInterrupted
-    ? `*Dawn. The watch ran a continuous guard to +${interruptedAtH}h, when the plug was pulled and the process was killed mid-forge. It resumed on the same clock, picked up from its journal with no work lost, and reached dawn at +${elapsedH}h across ${state.cycles} cycles. Here is the whole night: what was found, what was mended, and what could not be proven and so was left open.*\n\n`
+    ? `*Dawn. The watch ran a continuous guard to +${interruptedAtH}h, when the plug was pulled and the process was killed mid-forge. It resumed on the same clock, picked up from its journal, and reached dawn at +${elapsedH}h across ${state.cycles} cycles. Here is the whole night: what was found, what was mended, and what could not be proven and so was left open.*\n\n`
     : `*Dawn. The night shift held the Wall for ${elapsedH}h across ${state.cycles} cycles. Here is the whole night: what was found, what was mended, and what could not be proven and so was left open.*\n\n`;
   md += `No fix is believed without proof. Every "mended" below was confirmed by a SonarQube rescan showing the finding gone and NO new SonarQube finding introduced by the change. Where the crew could not prove a fix, it says so and leaves the finding open. Nothing is ever claimed on trust.\n\n`;
 
   // --- Executive summary ---
   md += `## Executive summary\n`;
   md += wasInterrupted
-    ? `- **Watch duration:** continuous guard to +${interruptedAtH}h, then the plug was pulled; the crew resumed on the same clock and reached dawn at +${elapsedH}h, losing no work (every completed step was journaled and run exactly once).\n`
+    ? `- **Watch duration:** continuous guard to +${interruptedAtH}h, then the plug was pulled; the crew resumed on the same clock and reached dawn at +${elapsedH}h.\n`
     : `- **Watch duration:** ${elapsedH} hours over ${state.cycles} cycles.\n`;
   md += `- **Findings:** ${totalAttempted} attempted across ${rows.length} files; **${totalFixed} confirmed gone** by rescan.\n`;
-  md += `- **Files:** ${verified} fully cleared, ${partial} partially cleared, ${notFixed} left open, ${reverted} reverted to avoid introducing a new finding.\n`;
+  md += `- **Files:** ${verified} fully cleared, ${partial} partially cleared, ${notFixed} left open, ${reverted} reverted to avoid introducing a new finding, ${rejected} rejected or not scanned.\n`;
   if (needsHuman.length) md += `- **Needs a human:** ${needsHuman.length} finding(s) cannot be closed by a code change alone (see below).\n`;
   md += `- **Proof standard:** a fix counts only when its SonarQube finding disappears on rescan and no new finding appears. Unproven fixes are reported open, never claimed.\n\n`;
 
@@ -243,25 +283,29 @@ async function writeNightReport(final = false) {
   if (milestones.length === 0) md += `_No timeline recorded for this run._\n\n`;
   else {
     for (const l of milestones) md += `- **+${l.h}h** ${l.msg.trim()}\n`;
-    if (heartbeats) md += `- _(plus ${heartbeats} standing-guard heartbeat check(s) while every remaining finding sat at the retry cap, so the crew stood watch without hammering a finding it could not prove)_\n`;
+    if (heartbeats) md += `- _(plus ${heartbeats} standing-guard heartbeat check(s) while the crew stood watch with nothing left to try)_\n`;
     md += `\n`;
   }
 
   // --- Per-file ledger ---
   md += `## File by file\n\n`;
   for (const r of rows) {
-    const mark = r.verdict === "verified-fixed" ? "MENDED" : r.verdict === "partially-fixed" ? "PARTLY MENDED" : r.verdict === "reverted-regression" ? "REVERTED" : "LEFT OPEN";
+    const mark = r.verdict === "verified-fixed" ? "MENDED" : r.verdict === "partially-fixed" ? "PARTLY MENDED" : r.verdict === "reverted-regression" ? "REVERTED" : r.verdict.startsWith("rejected") ? "REJECTED" : "LEFT OPEN";
     const proof =
       r.verdict === "verified-fixed" ? `${r.fixed}/${r.attempted} finding(s) gone after rescan, and no new finding introduced.`
       : r.verdict === "partially-fixed" ? `${r.fixed}/${r.attempted} finding(s) gone after rescan; the rest are still present. No new finding introduced.`
       : r.verdict === "reverted-regression" ? `change REVERTED - it would have introduced a new finding, so the Maester rolled the file back to its original state. Nothing is claimed.`
+      : r.verdict === "rejected-silenced" ? "the last edit silenced the scanner instead of fixing the code, so the Maester put the file back."
+      : r.verdict === "rejected-broken" ? "the last edit broke the file's syntax, so the Maester put the file back."
+      : r.verdict === "rejected-deleted" ? "the last edit emptied or removed the file, so the Maester put it back."
+      : r.verdict === "scan-failed" ? "SonarCloud did not answer after the last edit, so the file was put back and nothing is claimed."
       : `the finding is still present after rescan - no fix proven, so nothing is claimed.`;
     const tries = attempts.get(r.file) ?? 1;
     md += `### ${r.file}\n`;
     md += `- **Verdict:** ${mark} (${r.verdict}).\n`;
     md += `- **Findings:** ${r.fixed}/${r.attempted} confirmed gone after rescan. Rules: ${(r.rules || []).join(", ")}.\n`;
     md += `- **Fix attempts through the night:** ${tries}.\n`;
-    md += `- **SonarQube after fix:** ${proof} Project gate (coverage-bound on this test-less target): ${r.gate}.\n`;
+    md += `- **SonarQube after fix:** ${proof} Project gate: ${r.gate}.\n`;
     if (r.verdict !== "verified-fixed") {
       let why: string;
       if (isSecret(r)) why = ROTATION;
@@ -288,8 +332,8 @@ async function writeNightReport(final = false) {
   md += `- **Lord Commander** (orchestrator): dispatched ${rows.length} file(s); the watch is durable and resumable.\n`;
   md += `- **Ranger** (SonarCloud scout): ${g("ranger_pulls")} findings pull(s).\n`;
   md += `- **Blacksmith / Tirion** (the forge): ${g("tirion_runs")} fix run(s) - the model work that writes the code.\n`;
-  md += `  - keys used - ${[1, 2, 3].map((k) => `key ${k}: ${g("key_" + k)}`).join(", ")}${g("key_failover") ? ` (failovers: ${g("key_failover")})` : ""}.\n`;
-  md += `- **Maester** (prover): ${g("rescans")} SonarQube rescan(s), ${g("gate_checks")} gate check(s); verdicts: ${g("verified_fixed")} mended, ${g("partially_fixed")} partial, ${g("not_fixed")} left open, ${g("reverted_regression")} reverted.\n`;
+  md += `  - keys used - ${Object.keys(led).filter((k) => /^key_\d+$/.test(k)).sort().map((k) => `key ${k.slice(4)}: ${led[k]}`).join(", ")}${g("key_failover") ? ` (failovers: ${g("key_failover")})` : ""}.\n`;
+  md += `- **Maester** (prover): ${g("rescans")} SonarQube rescan(s), ${g("gate_checks")} gate check(s); verdicts: ${g("verified_fixed")} mended, ${g("partially_fixed")} partial, ${g("not_fixed")} left open, ${g("reverted_regression")} reverted, ${g("rejected_silenced")} rejected for silencing the scanner, ${g("rejected_broken")} for broken syntax, ${g("rejected_deleted")} for removing the file, ${g("scan_failed")} not scanned.\n`;
   md += `- **Raven** (reporter): ${g("reports")} report write(s).\n\n`;
   md += `---\n*No finding taken on trust. No fix believed without proof.*\n`;
   writeFileSync(`${CREW}/night-report.md`, md);

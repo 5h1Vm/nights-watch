@@ -19,3 +19,16 @@ targets/
 coverage/
 runs/watch-state.json
 .reviews/
+
+# Local run artifacts and demo recordings (never commit)
+_parked/
+runs/film.log
+runs/start.log
+runs/shots.log
+runs/watch*.log
+runs/demo-*.jsonl
+runs/nightshift-*.json
+runs/*.lock
+docs/demo/frames/
+
+__pycache__/
