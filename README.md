@@ -17,7 +17,10 @@
 
 <p align="center"><sub><i>"Night gathers, and now my watch begins. It shall not end until my death."</i></sub></p>
 
-Video: (link follows)
+<p align="center">
+  <a href="docs/demo/nights-watch.mp4"><img src="docs/img/video.jpg" alt="Watch the 3-minute video" width="80%"></a>
+</p>
+<p align="center"><sub>Watch the 3-minute video. Real recordings, no sound, captions on screen.</sub></p>
 
 ---
 
